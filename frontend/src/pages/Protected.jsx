@@ -2,11 +2,15 @@ import { useNavigate } from 'react-router-dom'
 import {
   clearPendingEmail,
   clearToken,
+  clearAuthProvider,
   clearUserEmail,
   clearUserName,
+  clearAvatar,
   getToken,
   getUserEmail,
   getUserName,
+  getAuthProvider,
+  getAvatar,
 } from '../utils/auth.js'
 import { logoutUser } from '../services/authService.js'
 
@@ -14,6 +18,8 @@ function Protected() {
   const navigate = useNavigate()
   const email = getUserEmail()
   const name = getUserName()
+  const provider = getAuthProvider()
+  const avatar = getAvatar()
   const token = getToken()
   const shortToken = token
     ? `${token.slice(0, 6)}...${token.slice(-4)}`
@@ -29,6 +35,8 @@ function Protected() {
     clearToken()
     clearUserEmail()
     clearUserName()
+    clearAuthProvider()
+    clearAvatar()
     clearPendingEmail()
     navigate('/login', { replace: true })
   }
@@ -60,6 +68,15 @@ function Protected() {
         <article className="stat-card purple">
           <p className="stat-title">Estado de cuenta</p>
           <p className="stat-value">active</p>
+        </article>
+        <article className="stat-card dark">
+          <p className="stat-title">Proveedor</p>
+          <p className="stat-value">
+            {provider === 'github' ? 'GitHub' : 'Autenticación local'}
+          </p>
+          {avatar && (
+            <img className="avatar" src={avatar} alt="Avatar" loading="lazy" />
+          )}
         </article>
       </div>
       <div className="card-banner">

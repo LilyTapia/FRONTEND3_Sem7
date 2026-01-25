@@ -2,6 +2,8 @@ const TOKEN_KEY = 'authToken'
 const PENDING_EMAIL_KEY = 'pendingEmail'
 const USER_EMAIL_KEY = 'userEmail'
 const USER_NAME_KEY = 'userName'
+const AUTH_PROVIDER_KEY = 'authProvider'
+const AVATAR_KEY = 'userAvatar'
 
 // Utilidades de almacenamiento: manejan token y datos básicos en localStorage/sessionStorage
 export const getToken = () =>
@@ -59,4 +61,38 @@ export const setUserName = (name, useSession = false) => {
 export const clearUserName = () => {
   localStorage.removeItem(USER_NAME_KEY)
   sessionStorage.removeItem(USER_NAME_KEY)
+}
+
+export const getAuthProvider = () =>
+  localStorage.getItem(AUTH_PROVIDER_KEY) ||
+  sessionStorage.getItem(AUTH_PROVIDER_KEY) ||
+  'local'
+
+export const setAuthProvider = (provider, useSession = false) => {
+  const targetStorage = useSession ? sessionStorage : localStorage
+  const otherStorage = useSession ? localStorage : sessionStorage
+  targetStorage.setItem(AUTH_PROVIDER_KEY, provider || 'local')
+  otherStorage.removeItem(AUTH_PROVIDER_KEY)
+}
+
+export const clearAuthProvider = () => {
+  localStorage.removeItem(AUTH_PROVIDER_KEY)
+  sessionStorage.removeItem(AUTH_PROVIDER_KEY)
+}
+
+export const getAvatar = () =>
+  localStorage.getItem(AVATAR_KEY) || sessionStorage.getItem(AVATAR_KEY)
+
+export const setAvatar = (avatar, useSession = false) => {
+  const targetStorage = useSession ? sessionStorage : localStorage
+  const otherStorage = useSession ? localStorage : sessionStorage
+  if (avatar) {
+    targetStorage.setItem(AVATAR_KEY, avatar)
+  }
+  otherStorage.removeItem(AVATAR_KEY)
+}
+
+export const clearAvatar = () => {
+  localStorage.removeItem(AVATAR_KEY)
+  sessionStorage.removeItem(AVATAR_KEY)
 }

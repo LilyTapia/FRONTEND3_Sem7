@@ -1,5 +1,5 @@
 {
-  "name": "exp1-s2-liliana-tapia",
+  "name": "exp1-s3-liliana-tapia",
   "private": true,
   "version": "0.0.0",
   "workspaces": [
@@ -13,7 +13,6 @@
     "lint": "npm run lint -w frontend",
     "server": "npm start -w backend",
     "start:backend": "npm start -w backend",
-    "start:frontend": "npm run dev -w frontend",
     "start": "npm run dev"
   }
 }

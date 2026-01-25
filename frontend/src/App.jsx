@@ -4,6 +4,7 @@ import './App.css'
 import Login from './pages/Login.jsx'
 import Protected from './pages/Protected.jsx'
 import Register from './pages/Register.jsx'
+import OAuthCallback from './pages/OAuthCallback.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 function App() {
@@ -251,6 +252,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/oauth/callback" element={<OAuthCallback />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </main>

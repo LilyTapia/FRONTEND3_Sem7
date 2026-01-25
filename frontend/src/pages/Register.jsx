@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
 import { registerUser } from '../services/authService.js'
@@ -27,10 +27,9 @@ const schema = yup.object({
     .string()
     .trim()
     .required('Ingresa una contraseña.')
-    .min(6, 'La contraseña debe tener al menos 6 caracteres.')
     .matches(
-      /^(?=.*[A-Za-z])(?=.*\d).{6,}$/,
-      'Debe contener al menos una letra y un número.',
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
+      'Debe tener 8+ caracteres con mayúsculas, minúsculas, número y símbolo.',
     ),
   confirmPassword: yup
     .string()
@@ -45,15 +44,59 @@ function Register() {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors, isSubmitting },
   } = useForm({
     // Yup maneja la validación declarativa del formulario
     resolver: yupResolver(schema),
-    mode: 'onBlur',
+    mode: 'onChange',
+    reValidateMode: 'onChange',
   })
 
+  const passwordValue = useWatch({
+    control,
+    name: 'password',
+    defaultValue: '',
+  })
+  const passwordRules = [
+    {
+      id: 'length',
+      label: '8+ caracteres',
+      valid: passwordValue.length >= 8,
+    },
+    {
+      id: 'upper',
+      label: 'Una mayúscula',
+      valid: /[A-Z]/.test(passwordValue),
+    },
+    {
+      id: 'lower',
+      label: 'Una minúscula',
+      valid: /[a-z]/.test(passwordValue),
+    },
+    {
+      id: 'number',
+      label: 'Un número',
+      valid: /\d/.test(passwordValue),
+    },
+    {
+      id: 'symbol',
+      label: 'Un símbolo',
+      valid: /[^A-Za-z0-9]/.test(passwordValue),
+    },
+  ]
+  const passwordScore = passwordRules.filter((rule) => rule.valid).length
+  const passwordStrength =
+    passwordScore >= 4 ? 'fuerte' : passwordScore >= 2 ? 'media' : 'debil'
+  const passwordStrengthLabel =
+    passwordStrength === 'fuerte'
+      ? 'Fuerte'
+      : passwordStrength === 'media'
+        ? 'Media'
+        : 'Débil'
+
   return (
-    <section className="card narrow">
+    <section className="card narrow register-card">
       <h2>Crear cuenta</h2>
       <p className="subtitle">
         Registra tus datos para recibir acceso al panel de la agencia.
@@ -81,7 +124,7 @@ function Register() {
           }
         })}
       >
-        <label className="input-group">
+        <label className={`input-group ${errors.firstName ? 'has-error' : ''}`}>
           Nombre
           <input
             type="text"
@@ -89,12 +132,13 @@ function Register() {
             placeholder="Tu nombre"
             autoComplete="given-name"
             required
+            aria-invalid={Boolean(errors.firstName)}
           />
           {errors.firstName && (
             <p className="alert error">{errors.firstName.message}</p>
           )}
         </label>
-        <label className="input-group">
+        <label className={`input-group ${errors.lastName ? 'has-error' : ''}`}>
           Apellido
           <input
             type="text"
@@ -102,12 +146,13 @@ function Register() {
             placeholder="Tu apellido"
             autoComplete="family-name"
             required
+            aria-invalid={Boolean(errors.lastName)}
           />
           {errors.lastName && (
             <p className="alert error">{errors.lastName.message}</p>
           )}
         </label>
-        <label className="input-group">
+        <label className={`input-group ${errors.email ? 'has-error' : ''}`}>
           Correo electrónico
           <input
             type="email"
@@ -115,13 +160,16 @@ function Register() {
             placeholder="correo@empresa.com"
             autoComplete="email"
             required
+            aria-invalid={Boolean(errors.email)}
           />
           {errors.email && <p className="alert error">{errors.email.message}</p>}
         </label>
-        <label className="input-group">
+        <label className={`input-group ${errors.password ? 'has-error' : ''}`}>
           <div className="label-row">
             <span>Contraseña</span>
-            <span className="label-hint">6+ con letra y número</span>
+            <span className="label-hint">
+              8+ con mayúsculas, minúsculas, número y símbolo
+            </span>
           </div>
           <input
             type="password"
@@ -129,12 +177,40 @@ function Register() {
             placeholder="Crea una contraseña segura"
             autoComplete="new-password"
             required
+            aria-invalid={Boolean(errors.password)}
           />
           {errors.password && (
             <p className="alert error">{errors.password.message}</p>
           )}
+          <div className="password-meter" aria-live="polite">
+            <div className="meter-header">
+              <span>Fortaleza: </span>
+              <strong className={`strength ${passwordStrength}`}>
+                {passwordStrengthLabel}
+              </strong>
+            </div>
+            <div className="meter-bar">
+              <span
+                className={`meter-fill score-${passwordScore}`}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="meter-rules">
+              {passwordRules.map((rule) => (
+                <span
+                  key={rule.id}
+                  className={`rule ${rule.valid ? 'ok' : ''}`}
+                >
+                  <span className="dot" aria-hidden="true" />
+                  {rule.label}
+                </span>
+              ))}
+            </div>
+          </div>
         </label>
-        <label className="input-group">
+        <label
+          className={`input-group ${errors.confirmPassword ? 'has-error' : ''}`}
+        >
           Confirmar contraseña
           <input
             type="password"
@@ -142,6 +218,7 @@ function Register() {
             placeholder="Repite la contraseña"
             autoComplete="new-password"
             required
+            aria-invalid={Boolean(errors.confirmPassword)}
           />
           {errors.confirmPassword && (
             <p className="alert error">{errors.confirmPassword.message}</p>
@@ -159,8 +236,7 @@ function Register() {
           ¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link>
         </p>
         <p className="hint">
-          Redirigiremos al login cuando el registro sea exitoso. Usa una
-          contraseña con letras y números para mayor seguridad.
+          Redirigiremos al login cuando el registro sea exitoso.
         </p>
       </div>
     </section>

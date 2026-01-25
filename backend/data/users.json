@@ -42,5 +42,25 @@
     "lastName": "Perez",
     "passwordHash": "$2a$10$XI4mNFIXudh3A8OYJNAGf.sZzP6wKLvzPWRij/PU6aO0p71wBYmi.",
     "createdAt": "2026-01-19T20:03:36.866Z"
+  },
+  {
+    "id": 165539871,
+    "email": "lili.tapia@duocuc.cl",
+    "firstName": "LilyTapia",
+    "lastName": "",
+    "provider": "github",
+    "username": "LilyTapia",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/165539871?v=4",
+    "createdAt": "2026-01-24T03:42:02.242Z",
+    "lastLogin": "2026-01-25T02:23:24.292Z",
+    "updatedAt": "2026-01-25T02:23:24.292Z"
+  },
+  {
+    "id": "44e6f028-b8d4-4576-a0e9-134a5a381441",
+    "email": "crismedina@gmail.com",
+    "firstName": "Cristian",
+    "lastName": "Medina",
+    "passwordHash": "$2a$10$uAX8PFV6qFf/C1EXezq0XOpqWjW02evIhGsrYNsEkcqB2SK2sIwz.",
+    "createdAt": "2026-01-25T01:39:32.658Z"
   }
 ]
