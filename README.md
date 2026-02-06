@@ -1,79 +1,66 @@
-# Integrando seguridad con backend local y nube
+# Agencia de Viajes Oeste – Semana 5 (Next.js SSR)
 
-Frontend III - Semana 3 (Sumativa)
+Aplicación formativa que renderiza desde el servidor con **Next.js**, autenticación local y GitHub, y gestión de solicitudes de viaje con backend Express + mocks en disco.
 
-## Descripción
-Aplicación React con autenticación local que permite registrar usuarios, iniciar
-sesión contra un servidor Express y acceder a una vista protegida usando tokens
-JWT almacenados en el navegador. Además, se suma autenticación externa con
-GitHub que coexiste con el login local.
+## Requerimientos cumplidos
+- Renderizado en servidor con Next.js (app router) y UI del portal (login, registro, zona protegida, solicitudes de viaje).
+- Backend en Node/Express con endpoints de auth y `travel-requests` usando archivos JSON como mock (sin DB).
+- Formulario de solicitudes con validaciones (Yup + validación en backend) y campos: ID correlativo, DNI, nombre cliente, email, origen, destino, tipo de viaje, fechas salida/regreso, fecha de registro (server), estado (pendiente/en_proceso/finalizada), notas opcional.
+- Listado de solicitudes y filtro por estado.
+- Autenticación local y OAuth GitHub; token almacenado en navegador.
 
 ## Estructura
-- `frontend/`: aplicación React + Vite + React Router.
-- `backend/`: API local con Express, JWT y almacenamiento en JSON.
+- `frontend/`: Next.js 16 (app router) + React 19.
+- `backend/`: Express, JWT, bcrypt, mocks en `backend/data/*.json`.
 
-## Funcionalidades
-- Registro de usuario con email y contraseña (validación de campos y formato).
-- Inicio de sesión contra backend local y obtención de token JWT.
-- Inicio de sesión externo con GitHub (OAuth) sin reemplazar el flujo local.
-- Almacenamiento del token en `localStorage` (o `sessionStorage`).
-- Ruta protegida que muestra un mensaje de bienvenida y datos de sesión.
-- Cierre de sesión que limpia token y datos locales.
-> El registro solicita nombre, apellido, correo y contraseña.
-
-## Flujo de uso
-1. Crear cuenta en `/register`; si el registro es exitoso se redirige a `/login`.
-2. Iniciar sesión en `/login`; al éxito se guarda el token y se redirige a `/protected`.
-3. Cerrar sesión desde la vista protegida para limpiar datos y volver al login.
-
-## Autenticación externa (GitHub)
-Variables de entorno requeridas en el backend:
-- `GITHUB_CLIENT_ID`
-- `GITHUB_CLIENT_SECRET`
-- `GITHUB_CALLBACK_URL` (ej: `http://localhost:4000/api/oauth/github/callback`)
-- `FRONTEND_URL` (ej: `http://localhost:5173`)
-- `CORS_ORIGINS` (opcional, lista separada por comas; por defecto usa `FRONTEND_URL`)
-
-Flujo:
-1. En `/login` haz clic en “Continuar con GitHub”.
-2. GitHub redirige a `/oauth/callback` en el frontend.
-3. Se guarda el token JWT con proveedor `github` y se muestra en `/protected`.
-
-## Tecnologías
-- React + Vite + React Router
-- Node.js + Express + JWT + bcryptjs (backend local)
-- Fetch API
-- CSS
-
-## Instalación y ejecución
-Requisitos previos: Node.js 18+ (se usa `fetch` nativo en el backend).
-
+## Instalación
+Requisito: Node.js 18.18+ (recomendado 20).
 ```bash
-# instala dependencias de frontend y backend (workspaces)
 npm install
-
-# Servidor backend local (puerto 4000)
-npm start -w backend
-# (también puedes usar: npm run server)
-
-# Frontend (Vite)
-npm run dev
 ```
 
-## Configuración de API
-Los servicios están en `frontend/src/services/authService.js` y apuntan a
-`http://localhost:4000/api` (puede sobrescribirse con `VITE_API_URL` en
-`frontend/.env`).
-Endpoints disponibles:
-- POST `/api/register`
-- POST `/api/login`
-- POST `/api/logout`
+## Variables de entorno
+`backend/.env` (ejemplo):
+```
+PORT=4000
+JWT_SECRET=dev-secret-change-me
+FRONTEND_URL=http://localhost:3000
+GITHUB_CLIENT_ID=xxxx
+GITHUB_CLIENT_SECRET=xxxx
+GITHUB_CALLBACK_URL=http://localhost:4000/api/oauth/github/callback
+```
 
-Los usuarios se guardan en `backend/data/users.json`.
+Opcional frontend (`frontend/.env.local`):
+```
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
+```
 
-## Estructura relevante
-- `frontend/src/pages/Register.jsx`: formulario de registro.
-- `frontend/src/pages/Login.jsx`: login con email/contraseña y guardado de token.
-- `frontend/src/pages/Protected.jsx`: vista protegida y cierre de sesión.
-- `frontend/src/components/ProtectedRoute.jsx`: control de acceso por token.
-- `frontend/src/utils/auth.js`: manejo de almacenamiento local y de sesión.
+## Ejecución
+Backend (puerto 4000):
+```bash
+npm start -w backend
+```
+Frontend (puerto 3000):
+```bash
+npm run dev -w frontend
+```
+
+## Endpoints principales (backend)
+- `POST /api/register` — registro local.
+- `POST /api/login` — login local.
+- `POST /api/logout`
+- `GET /api/travel-requests?status=` — listar (con filtro opcional).
+- `POST /api/travel-requests` — crear solicitud.
+- `PATCH /api/travel-requests/:id/status` — actualizar estado.
+- `GET /api/oauth/github/start` y `/api/oauth/github/callback` — flujo GitHub.
+
+## Vistas (Next)
+- `/login` — login local y botón “Iniciar sesión con GitHub”.
+- `/register` — registro con validación de contraseña fuerte.
+- `/protected` — dashboard protegido con datos de sesión.
+- `/solicitudes` — formulario + listado y filtro de solicitudes.
+
+## Notas
+- Datos se guardan en `backend/data/users.json` y `backend/data/travelRequests.json`.
+- Lint: `npm run lint -w frontend`.
+- Para producción, reemplazar mocks por DB real y JWT_SECRET seguro.

@@ -1,9 +1,11 @@
+"use client"
+
 import { useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { loginUser, API_BASE_URL } from '../services/authService.js'
+import { loginUser, API_BASE_URL } from '../../services/authService.js'
 import {
   clearPendingEmail,
   getPendingEmail,
@@ -12,7 +14,7 @@ import {
   setUserName,
   setAuthProvider,
   clearAvatar,
-} from '../utils/auth.js'
+} from '../../utils/auth.js'
 
 const schema = yup.object({
   email: yup
@@ -27,9 +29,10 @@ const schema = yup.object({
     .min(6, 'La contraseña debe tener al menos 6 caracteres.'),
 })
 
-function Login() {
-  const navigate = useNavigate()
-  const location = useLocation()
+export default function LoginPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
   const {
     register,
     handleSubmit,
@@ -42,21 +45,18 @@ function Login() {
   })
 
   const pendingEmail = getPendingEmail()
+  const registeredEmail = searchParams?.get('registeredEmail')
   const infoMessage = pendingEmail
     ? `Cuenta creada para ${pendingEmail}. Ya puedes iniciar sesión.`
-    : location.state?.registeredEmail
-      ? `Cuenta creada para ${location.state.registeredEmail}.`
+    : registeredEmail
+      ? `Cuenta creada para ${registeredEmail}.`
       : ''
 
   useEffect(() => {
-    // Si venimos de registro, limpiamos el email pendiente
-    if (pendingEmail) {
-      clearPendingEmail()
-    }
+    if (pendingEmail) clearPendingEmail()
   }, [pendingEmail])
 
   const handleGitHubLogin = () => {
-    // Inicia el flujo OAuth redirigiendo al backend.
     window.location.href = `${API_BASE_URL}/oauth/github/start`
   }
 
@@ -64,24 +64,19 @@ function Login() {
     <section className="card narrow login-card">
       <h2>Inicio de sesión</h2>
       <p className="subtitle">
-        Ingresa tu correo y contraseña para acceder al portal seguro.
+        Renderizado desde el servidor con Next.js. Ingresa tu correo y contraseña.
       </p>
       {infoMessage && <div className="info-pill">{infoMessage}</div>}
       <form
         className="form"
         onSubmit={handleSubmit(async (values) => {
           try {
-            // Autenticamos al usuario con credenciales locales y persistimos la sesión.
             const data = await loginUser(
               values.email.trim().toLowerCase(),
               values.password.trim(),
             )
             const sessionToken = data?.token
-
-            if (sessionToken) {
-              setToken(sessionToken)
-            }
-
+            if (sessionToken) setToken(sessionToken)
             setUserEmail(data?.user?.email || values.email.trim())
             const fullName =
               data?.user?.fullName ||
@@ -89,13 +84,10 @@ function Login() {
                 .filter(Boolean)
                 .join(' ') ||
               ''
-            if (fullName) {
-              setUserName(fullName)
-            }
-            // Sesión local
+            if (fullName) setUserName(fullName)
             setAuthProvider('local')
             clearAvatar()
-            navigate('/protected', { replace: true })
+            router.replace('/protected')
           } catch (err) {
             setError('root.server', {
               type: 'server',
@@ -157,7 +149,7 @@ function Login() {
       </form>
       <div className="helper">
         <p>
-          ¿No tienes cuenta? <Link to="/register">Crear cuenta</Link>
+          ¿No tienes cuenta? <a href="/register">Crear cuenta</a>
         </p>
         <p className="hint">
           El token de autenticación se guarda en tu navegador.
@@ -166,5 +158,3 @@ function Login() {
     </section>
   )
 }
-
-export default Login

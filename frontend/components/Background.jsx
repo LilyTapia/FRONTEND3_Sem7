@@ -1,13 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
-import './App.css'
-import Login from './pages/Login.jsx'
-import Protected from './pages/Protected.jsx'
-import Register from './pages/Register.jsx'
-import OAuthCallback from './pages/OAuthCallback.jsx'
-import ProtectedRoute from './components/ProtectedRoute.jsx'
+"use client"
 
-function App() {
+import { useEffect, useRef } from 'react'
+
+function Background() {
   const canvasRef = useRef(null)
 
   useEffect(() => {
@@ -29,14 +24,10 @@ function App() {
     let pointer = { x: 0, y: 0, active: false }
 
     const draw = () => {
-      if (!ctx || !width || !height) {
-        return
-      }
-
+      if (!ctx || !width || !height) return
       ctx.clearRect(0, 0, width, height)
       ctx.save()
       ctx.translate(nextX * 60, nextY * 60)
-
       ctx.lineWidth = 1
       ctx.strokeStyle = 'rgba(140, 175, 255, 0.35)'
 
@@ -51,7 +42,6 @@ function App() {
           const dx = a.x - b.x
           const dy = a.y - b.y
           const dist = Math.hypot(dx, dy)
-
           const midX = (a.x + b.x) / 2
           const midY = (a.y + b.y) / 2
           const pointerDist = pointer.active
@@ -87,10 +77,7 @@ function App() {
     }
 
     const scheduleDraw = () => {
-      if (drawRafId) {
-        return
-      }
-
+      if (drawRafId) return
       drawRafId = window.requestAnimationFrame(() => {
         drawRafId = 0
         draw()
@@ -98,26 +85,17 @@ function App() {
     }
 
     const createField = () => {
-      if (!canvas || !ctx) {
-        return
-      }
-
+      if (!canvas || !ctx) return
       const rect = canvas.getBoundingClientRect()
       width = rect.width
       height = rect.height
-
-      if (!width || !height) {
-        return
-      }
-
+      if (!width || !height) return
       const dpr = window.devicePixelRatio || 1
       canvas.width = width * dpr
       canvas.height = height * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-
       const area = width * height
       const count = Math.min(150, Math.max(70, Math.floor(area / 24000)))
-
       points = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -125,7 +103,6 @@ function App() {
         vx: (Math.random() - 0.5) * 0.12,
         vy: (Math.random() - 0.5) * 0.12,
       }))
-
       draw()
     }
 
@@ -141,24 +118,17 @@ function App() {
       nextX = event.clientX / innerWidth - 0.5
       nextY = event.clientY / innerHeight - 0.5
       pointer = { x: event.clientX, y: event.clientY, active: true }
-
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(update)
-      }
+      if (!rafId) rafId = window.requestAnimationFrame(update)
     }
 
     const handleLeave = () => {
       nextX = 0
       nextY = 0
       pointer = { x: 0, y: 0, active: false }
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(update)
-      }
+      if (!rafId) rafId = window.requestAnimationFrame(update)
     }
 
-    const handleResize = () => {
-      createField()
-    }
+    const handleResize = () => createField()
 
     const animate = () => {
       if (!prefersReducedMotion && points.length) {
@@ -167,7 +137,6 @@ function App() {
           let vy = point.vy
           let x = point.x + vx
           let y = point.y + vy
-
           if (pointer.active) {
             const dx = x - pointer.x
             const dy = y - pointer.y
@@ -178,7 +147,6 @@ function App() {
               vy += (dy / dist) * push * 0.2
             }
           }
-
           if (x <= 0 || x >= width) {
             vx *= -1
             x = Math.max(0, Math.min(width, x))
@@ -187,19 +155,15 @@ function App() {
             vy *= -1
             y = Math.max(0, Math.min(height, y))
           }
-
           return { ...point, x, y, vx: vx * 0.99, vy: vy * 0.99 }
         })
-
         scheduleDraw()
       }
-
       animId = window.requestAnimationFrame(animate)
     }
 
     createField()
     window.addEventListener('resize', handleResize)
-
     if (!prefersReducedMotion) {
       window.addEventListener('mousemove', handleMove)
       window.addEventListener('mouseleave', handleLeave)
@@ -212,52 +176,20 @@ function App() {
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('mouseleave', handleLeave)
-      if (rafId) {
-        window.cancelAnimationFrame(rafId)
-      }
-      if (drawRafId) {
-        window.cancelAnimationFrame(drawRafId)
-      }
-      if (animId) {
-        window.cancelAnimationFrame(animId)
-      }
+      if (rafId) window.cancelAnimationFrame(rafId)
+      if (drawRafId) window.cancelAnimationFrame(drawRafId)
+      if (animId) window.cancelAnimationFrame(animId)
     }
   }, [])
 
   return (
-    <div className="app">
-      <div className="bg" aria-hidden="true">
-        <div className="bg-layer stars" />
-        <div className="bg-layer mesh" />
-        <div className="bg-layer glow" />
-        <canvas ref={canvasRef} className="constellation" />
-      </div>
-      <header className="app-header">
-        <p className="eyebrow">Agencia de Viajes Oeste</p>
-        <h1>Portal de acceso</h1>
-        <p className="subtitle">
-          Registro y acceso seguro con autenticación local y token.
-        </p>
-      </header>
-      <main className="app-main">
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route
-            path="/protected"
-            element={
-              <ProtectedRoute>
-                <Protected />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/oauth/callback" element={<OAuthCallback />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      </main>
+    <div className="bg" aria-hidden="true">
+      <div className="bg-layer stars" />
+      <div className="bg-layer mesh" />
+      <div className="bg-layer glow" />
+      <canvas ref={canvasRef} className="constellation" />
     </div>
   )
 }
 
-export default App
+export default Background
