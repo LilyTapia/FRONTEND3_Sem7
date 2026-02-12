@@ -1,14 +1,20 @@
+import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import '../app/globals.css'
-import Background from '../components/Background.jsx'
-import Shell from '../components/Shell.jsx'
+import Background from '../components/Background'
+import Shell from '../components/Shell'
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Portal de acceso - Agencia de Viajes Oeste',
   description:
     'Renderizado desde el servidor con Next.js, autenticación segura y gestión de solicitudes de viaje.',
 }
 
-export default function RootLayout({ children }) {
+type RootLayoutProps = {
+  children: ReactNode
+}
+
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="es">
       <body>

@@ -20,6 +20,7 @@ const USERS_FILE = path.join(DATA_DIR, 'users.json')
 const TRAVEL_REQUESTS_FILE = path.join(DATA_DIR, 'travelRequests.json')
 const TRAVEL_STATUSES = ['pendiente', 'en_proceso', 'finalizada']
 const TRIP_TYPES = ['negocios', 'turismo', 'otros']
+const USER_ROLES = ['agente', 'cliente']
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000'
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || FRONTEND_URL)
   .split(',')
@@ -31,9 +32,58 @@ const GITHUB_CALLBACK_URL =
   process.env.GITHUB_CALLBACK_URL || `${process.env.API_URL || `http://localhost:${PORT}`}/api/oauth/github/callback`
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const rutPattern = /^(?:\d{1,2}(?:\.\d{3}){2}|\d{7,8})-[0-9Kk]$/
 // Estados efímeros para evitar ataques CSRF en el flujo OAuth.
 const oauthStates = new Map()
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000
+
+const normalizeRut = (value) =>
+  String(value || '')
+    .replace(/[^0-9kK]/g, '')
+    .toUpperCase()
+
+const formatRut = (value) => {
+  const normalized = normalizeRut(value)
+  if (normalized.length < 2) return normalized
+  const body = normalized.slice(0, -1)
+  const dv = normalized.slice(-1)
+  const groupedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${groupedBody}-${dv}`
+}
+
+const calculateRutDv = (body) => {
+  const reversedDigits = body
+    .split('')
+    .reverse()
+    .map((digit) => Number.parseInt(digit, 10))
+
+  let multiplier = 2
+  let sum = 0
+  for (const digit of reversedDigits) {
+    sum += digit * multiplier
+    multiplier = multiplier === 7 ? 2 : multiplier + 1
+  }
+
+  const remainder = 11 - (sum % 11)
+  if (remainder === 11) return '0'
+  if (remainder === 10) return 'K'
+  return String(remainder)
+}
+
+const isValidRut = (value) => {
+  const normalized = normalizeRut(value)
+  if (!/^\d{7,8}[0-9K]$/.test(normalized)) return false
+  const body = normalized.slice(0, -1)
+  const dv = normalized.slice(-1)
+  return calculateRutDv(body) === dv
+}
+
+const normalizeUserRole = (value) => {
+  const role = String(value || '')
+    .trim()
+    .toLowerCase()
+  return USER_ROLES.includes(role) ? role : 'cliente'
+}
 
 // Persistimos usuarios y solicitudes de viaje en archivos JSON simples (mock local).
 // Enfoque didáctico: sin base de datos, solo lectura/escritura en disco.
@@ -94,10 +144,14 @@ const createToken = (user) =>
       lastName: user.lastName,
       provider: user.provider || 'local',
       username: user.username,
+      role: normalizeUserRole(user.role),
     },
     JWT_SECRET,
     { expiresIn: '2h' },
   )
+
+// Espera artificial para simular carga de listados (requisito Skeleton).
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const isIsoDate = (value) => {
   if (!value || typeof value !== 'string') return false
@@ -120,7 +174,15 @@ const validateTravelPayload = (payload) => {
     notes: (payload?.notes || '').trim(),
   }
 
-  if (!data.clientId) errors.push('DNI/Identificador del cliente es requerido.')
+  if (!data.clientId) {
+    errors.push('RUT del cliente es requerido.')
+  } else if (!rutPattern.test(data.clientId)) {
+    errors.push('Formato de RUT no válido. Usa 12.345.678-5 o 12345678-5.')
+  } else if (!isValidRut(data.clientId)) {
+    errors.push('RUT no válido. Verifica el dígito verificador.')
+  } else {
+    data.clientId = formatRut(data.clientId)
+  }
   if (!data.clientName) errors.push('Nombre del cliente es requerido.')
   if (!data.clientEmail) {
     errors.push('Correo del cliente es requerido.')
@@ -150,6 +212,40 @@ const validateTravelPayload = (payload) => {
   }
 
   return { errors, data }
+}
+
+const authenticateRequest = (req, res, next) => {
+  // Todas las rutas protegidas esperan el formato: Authorization Bearer <token>.
+  const authHeader = req.headers.authorization || ''
+  const [scheme, token] = authHeader.split(' ')
+
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({ message: 'Token de autenticación requerido.' })
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET)
+    req.auth = {
+      userId: payload?.sub,
+      email: String(payload?.email || '')
+        .trim()
+        .toLowerCase(),
+      role: normalizeUserRole(payload?.role),
+    }
+    return next()
+  } catch {
+    return res.status(401).json({ message: 'Token inválido o expirado.' })
+  }
+}
+
+const requireAgent = (req, res, next) => {
+  // Algunas operaciones de negocio (crear/eliminar) son exclusivas de agentes.
+  if (req.auth?.role !== 'agente') {
+    return res.status(403).json({
+      message: 'Solo los agentes pueden realizar esta acción.',
+    })
+  }
+  return next()
 }
 
 const app = express()
@@ -306,7 +402,11 @@ app.get('/api/oauth/github/callback', async (req, res) => {
       provider: 'github',
       username: profile.login,
       avatarUrl: profile.avatar_url,
+      // Por defecto los accesos con GitHub quedan como cliente.
+      role: 'cliente',
     }
+
+    let oauthRole = 'cliente'
 
     // Guardamos o actualizamos el usuario en almacenamiento local (users.json)
     try {
@@ -335,6 +435,8 @@ app.get('/api/oauth/github/callback', async (req, res) => {
         existing.lastName = rest.join(' ')
         existing.avatarUrl = profile.avatar_url || existing.avatarUrl
         existing.email = primaryEmail || existing.email || ''
+        existing.role = normalizeUserRole(existing.role)
+        oauthRole = existing.role
         existing.lastLogin = new Date().toISOString()
         existing.updatedAt = new Date().toISOString()
       } else {
@@ -342,11 +444,14 @@ app.get('/api/oauth/github/callback', async (req, res) => {
           email: primaryEmail,
           username: profile.login,
         })
-        users.push({
+        const newUser = {
           ...externalUser,
+          role: 'cliente',
           createdAt: new Date().toISOString(),
           lastLogin: new Date().toISOString(),
-        })
+        }
+        oauthRole = newUser.role
+        users.push(newUser)
       }
 
       await saveUsers(users)
@@ -354,12 +459,17 @@ app.get('/api/oauth/github/callback', async (req, res) => {
       console.error('No se pudo persistir usuario GitHub:', persistError)
     }
 
-    const token = createToken(externalUser)
+    const persistedRole = normalizeUserRole(oauthRole)
+    const token = createToken({
+      ...externalUser,
+      role: persistedRole,
+    })
     const redirectUrl = new URL('/oauth/callback', FRONTEND_URL)
     redirectUrl.searchParams.set('token', token)
     if (primaryEmail) redirectUrl.searchParams.set('email', primaryEmail)
     if (fullName) redirectUrl.searchParams.set('name', fullName)
     redirectUrl.searchParams.set('provider', 'github')
+    redirectUrl.searchParams.set('role', persistedRole)
     if (profile.avatar_url)
       redirectUrl.searchParams.set('avatar', profile.avatar_url)
 
@@ -382,12 +492,22 @@ const getNextRequestId = (requests) => {
   return (maxId + 1).toString().padStart(4, '0')
 }
 
-app.get('/api/travel-requests', async (req, res) => {
+app.get('/api/travel-requests', authenticateRequest, async (req, res) => {
+  // El listado siempre responde con 3 segundos de retraso para mostrar Skeleton en frontend.
+  await wait(3000)
   const status = (req.query.status || '').trim().toLowerCase()
   const requests = await readTravelRequests()
-  const filtered = status && TRAVEL_STATUSES.includes(status)
-    ? requests.filter((item) => item.status === status)
+  // Un cliente solo puede ver sus propias solicitudes según su correo autenticado.
+  const visibleRequests = req.auth.role === 'cliente'
+    ? requests.filter(
+        (item) =>
+          item.clientEmail &&
+          item.clientEmail.toLowerCase() === req.auth.email,
+      )
     : requests
+  const filtered = status && TRAVEL_STATUSES.includes(status)
+    ? visibleRequests.filter((item) => item.status === status)
+    : visibleRequests
 
   return res.json({
     total: filtered.length,
@@ -395,7 +515,7 @@ app.get('/api/travel-requests', async (req, res) => {
   })
 })
 
-app.post('/api/travel-requests', async (req, res) => {
+app.post('/api/travel-requests', authenticateRequest, requireAgent, async (req, res) => {
   const { errors, data } = validateTravelPayload(req.body || {})
   if (errors.length) {
     return res.status(400).json({ message: errors.join(' ') })
@@ -406,13 +526,15 @@ app.post('/api/travel-requests', async (req, res) => {
     ...data,
     id: getNextRequestId(requests),
     createdAt: new Date().toISOString(),
+    // Guardamos quién creó la solicitud para trazabilidad interna.
+    createdBy: req.auth.email,
   }
   requests.push(newRequest)
   await saveTravelRequests(requests)
   return res.status(201).json(newRequest)
 })
 
-app.patch('/api/travel-requests/:id/status', async (req, res) => {
+app.patch('/api/travel-requests/:id/status', authenticateRequest, requireAgent, async (req, res) => {
   const id = req.params.id
   const status = (req.body?.status || '').trim().toLowerCase()
 
@@ -438,11 +560,29 @@ app.patch('/api/travel-requests/:id/status', async (req, res) => {
   return res.json(requests[index])
 })
 
+app.delete('/api/travel-requests/:id', authenticateRequest, requireAgent, async (req, res) => {
+  const id = req.params.id
+  const requests = await readTravelRequests()
+  const index = requests.findIndex((item) => item.id === id)
+
+  if (index === -1) {
+    return res.status(404).json({ message: 'Solicitud no encontrada.' })
+  }
+
+  const [removed] = requests.splice(index, 1)
+  await saveTravelRequests(requests)
+  return res.json({
+    message: 'Solicitud eliminada correctamente.',
+    item: removed,
+  })
+})
+
 app.post('/api/register', async (req, res) => {
   const email = (req.body?.email || '').trim()
   const password = (req.body?.password || '').trim()
   const firstName = (req.body?.firstName || '').trim()
   const lastName = (req.body?.lastName || '').trim()
+  const role = normalizeUserRole(req.body?.role)
 
   if (!email || !password || !firstName || !lastName) {
     return res
@@ -498,6 +638,7 @@ app.post('/api/register', async (req, res) => {
     email: email.toLowerCase(),
     firstName,
     lastName,
+    role,
     passwordHash,
     createdAt: new Date().toISOString(),
   }
@@ -513,6 +654,7 @@ app.post('/api/register', async (req, res) => {
         email: newUser.email,
         firstName: newUser.firstName,
         lastName: newUser.lastName,
+        role: newUser.role,
       },
     })
 })
@@ -534,6 +676,12 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     return res.status(401).json({ message: 'Credenciales inválidas.' })
   }
 
+  if (!user.passwordHash) {
+    return res.status(401).json({
+      message: 'Esta cuenta usa autenticación externa. Inicia con GitHub.',
+    })
+  }
+
   const isValid = await bcrypt.compare(password, user.passwordHash)
 
   if (!isValid) {
@@ -550,6 +698,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       firstName: user.firstName,
       lastName: user.lastName,
       fullName: `${user.firstName} ${user.lastName}`.trim(),
+      role: normalizeUserRole(user.role),
     },
   })
 })

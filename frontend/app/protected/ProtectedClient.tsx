@@ -9,38 +9,54 @@ import {
   clearAuthProvider,
   clearUserEmail,
   clearUserName,
+  clearUserRole,
   clearAvatar,
   getToken,
   getUserEmail,
   getUserName,
+  getUserRole,
   getAuthProvider,
   getAvatar,
-} from '../../utils/auth.js'
-import { logoutUser } from '../../services/authService.js'
+} from '../../utils/auth'
+import { logoutUser } from '../../services/authService'
 
-export default function ProtectedPage() {
+type ProtectedClientProps = {
+  initialEmail: string
+  initialName: string
+  initialRole: 'agente' | 'cliente'
+  initialProvider: string
+  initialAvatar: string
+}
+
+export default function ProtectedClient({
+  initialEmail,
+  initialName,
+  initialRole,
+  initialProvider,
+  initialAvatar,
+}: ProtectedClientProps) {
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [provider, setProvider] = useState('local')
-  const [avatar, setAvatarUrl] = useState('')
+  const [email, setEmail] = useState(initialEmail)
+  const [name, setName] = useState(initialName)
+  const [role, setRole] = useState<'agente' | 'cliente'>(initialRole)
+  const [provider, setProvider] = useState(initialProvider)
+  const [avatar, setAvatarUrl] = useState(initialAvatar)
   const token = getToken()
-  const shortToken = token ? `${token.slice(0, 6)}...${token.slice(-4)}` : 'Sesión activa'
+  const shortToken = token
+    ? `${token.slice(0, 6)}...${token.slice(-4)}`
+    : 'Sesión activa'
 
   useEffect(() => {
-    if (!token) {
-      router.replace('/login')
-      return
-    }
-    setEmail(getUserEmail())
-    setName(getUserName())
-    setProvider(getAuthProvider())
-    setAvatarUrl(getAvatar())
+    setEmail(getUserEmail() ?? initialEmail)
+    setName(getUserName() ?? initialName)
+    setRole((getUserRole() as 'agente' | 'cliente') || initialRole)
+    setProvider(getAuthProvider() || initialProvider)
+    setAvatarUrl(getAvatar() ?? initialAvatar)
     setMounted(true)
-  }, [router, token])
+  }, [initialAvatar, initialEmail, initialName, initialProvider, initialRole])
 
-  const handleLogout = async () => {
+  const handleLogout = async (): Promise<void> => {
     try {
       await logoutUser()
     } catch (error) {
@@ -49,6 +65,7 @@ export default function ProtectedPage() {
     clearToken()
     clearUserEmail()
     clearUserName()
+    clearUserRole()
     clearAuthProvider()
     clearAvatar()
     clearPendingEmail()
@@ -82,8 +99,8 @@ export default function ProtectedPage() {
           <p className="stat-value">{shortToken}</p>
         </article>
         <article className="stat-card purple">
-          <p className="stat-title">Estado de cuenta</p>
-          <p className="stat-value">active</p>
+          <p className="stat-title">Perfil</p>
+          <p className="stat-value">{role === 'agente' ? 'Agente' : 'Cliente'}</p>
         </article>
         <article className="stat-card dark">
           <p className="stat-title">Proveedor</p>

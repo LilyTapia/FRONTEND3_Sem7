@@ -9,8 +9,9 @@
     "firstName": "Liliana",
     "lastName": "Tapia",
     "avatarUrl": "https://avatars.githubusercontent.com/u/165539871?v=4",
-    "lastLogin": "2026-02-06T01:43:21.019Z",
-    "updatedAt": "2026-02-06T01:43:21.019Z"
+    "lastLogin": "2026-02-12T18:53:21.858Z",
+    "updatedAt": "2026-02-12T18:53:21.858Z",
+    "role": "agente"
   },
   {
     "id": "d30ba91b-d975-4384-8373-db54af5b2b2f",
@@ -93,5 +94,68 @@
     "lastName": "Pérez",
     "passwordHash": "$2a$10$P61gKZ5AcIhYk2vSnQuclubGuW9JGfw.Ot.BqPmppFLGe3rD8KtF.",
     "createdAt": "2026-02-06T01:15:26.755Z"
+  },
+  {
+    "id": "9c3c6697-fab9-4710-99f6-9024c61e4c32",
+    "email": "nati.tapia@duocuc.cl",
+    "firstName": "Natalia",
+    "lastName": "Tapia",
+    "role": "agente",
+    "passwordHash": "$2a$10$gteFOL44nNYasqa.KivyF.daCJ3Z4vuScMPePM00LPiFbvAxU30Se",
+    "createdAt": "2026-02-12T18:24:42.207Z"
+  },
+  {
+    "id": "8ec4166a-f6a9-468b-a443-bb3c949e78d3",
+    "email": "josetapia@gmail.com",
+    "firstName": "Jose",
+    "lastName": "Tapia",
+    "role": "cliente",
+    "passwordHash": "$2a$10$53gFLd9FvmT8G/PpIKlHluS9yuCEsDqTLRn0cCGNjO.urcuXSJm6m",
+    "createdAt": "2026-02-12T18:37:50.503Z"
+  },
+  {
+    "id": "5f9fccff-4228-4bfe-9ef0-d91c7dcc43ab",
+    "email": "maty@gmail.com",
+    "firstName": "Matias",
+    "lastName": "Morales",
+    "role": "cliente",
+    "passwordHash": "$2a$10$BPgelMM9e3aZVJsX2G/1b.Vis/1dvz6vGowc58CGCqdmnbHrp8bCy",
+    "createdAt": "2026-02-12T18:55:11.928Z"
+  },
+  {
+    "id": "e273c5cb-7dca-4d5c-b8d0-1686af6e6bf0",
+    "email": "agente@test.com",
+    "firstName": "Ana",
+    "lastName": "Agente",
+    "role": "agente",
+    "passwordHash": "$2a$10$3JsaPi7.8QYjkkPkmGKBdeshLogKQKcfIa2CYUWzUYQpKBX2EEhDy",
+    "createdAt": "2026-02-12T20:32:25.112Z"
+  },
+  {
+    "id": "2e95034a-e031-47d6-8116-11635dbd7f91",
+    "email": "cliente.postman@test.com",
+    "firstName": "Cliente",
+    "lastName": "Prueba",
+    "role": "cliente",
+    "passwordHash": "$2a$10$zZ7wUgwqLq5qB3tWneyhs.6DvcvmrAzYQFe1u9nloS2JRiDQ.ccoi",
+    "createdAt": "2026-02-12T20:41:18.973Z"
+  },
+  {
+    "id": "073282be-4e13-4943-8ff0-c2981f86e7f8",
+    "email": "sebaurra@gmail.com",
+    "firstName": "Sebástian",
+    "lastName": "Urra",
+    "role": "cliente",
+    "passwordHash": "$2a$10$AsC33HtbmpkHywbGXGIWNOMYpLkrlMUtN4WJKmK8iFz.zvI8FJhEa",
+    "createdAt": "2026-02-12T21:24:07.087Z"
+  },
+  {
+    "id": "bd205759-0061-46c2-868f-d9c5f67e938c",
+    "email": "lauri@gmail.com",
+    "firstName": "Laura",
+    "lastName": "Tapia",
+    "role": "agente",
+    "passwordHash": "$2a$10$4XkEPT.L.nv78CoK/C1T3eG9vvexpNAsoTsvYeqztlhuRIOsLryti",
+    "createdAt": "2026-02-12T21:24:57.900Z"
   }
 ]

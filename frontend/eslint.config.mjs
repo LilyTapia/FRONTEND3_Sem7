@@ -1,7 +1,19 @@
 import nextPlugin from '@next/eslint-plugin-next'
 import reactHooks from 'eslint-plugin-react-hooks'
+import tsParser from '@typescript-eslint/parser'
+import tsPlugin from '@typescript-eslint/eslint-plugin'
 
 const nextCoreWebVitals = nextPlugin.configs['core-web-vitals']
+
+const sharedRules = {
+  ...nextCoreWebVitals.rules,
+  'react/no-unescaped-entities': 'off',
+}
+
+const sharedPlugins = {
+  ...nextCoreWebVitals.plugins,
+  'react-hooks': reactHooks,
+}
 
 export default [
   {
@@ -16,7 +28,7 @@ export default [
     ],
   },
   {
-    files: ['**/*.{js,jsx,ts,tsx}'],
+    files: ['**/*.{js,jsx,mjs,cjs}'],
     languageOptions: {
       ...nextCoreWebVitals.languageOptions,
       parserOptions: {
@@ -26,13 +38,26 @@ export default [
         ecmaFeatures: { jsx: true },
       },
     },
+    plugins: sharedPlugins,
+    rules: sharedRules,
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      ...nextCoreWebVitals.languageOptions,
+      parser: tsParser,
+      parserOptions: {
+        ...(nextCoreWebVitals.languageOptions?.parserOptions || {}),
+        ecmaVersion: 2022,
+        sourceType: 'module',
+        ecmaFeatures: { jsx: true },
+        projectService: true,
+      },
+    },
     plugins: {
-      ...nextCoreWebVitals.plugins,
-      'react-hooks': reactHooks,
+      ...sharedPlugins,
+      '@typescript-eslint': tsPlugin,
     },
-    rules: {
-      ...nextCoreWebVitals.rules,
-      'react/no-unescaped-entities': 'off',
-    },
+    rules: sharedRules,
   },
 ]

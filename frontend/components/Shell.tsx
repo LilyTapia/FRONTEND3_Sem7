@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -10,7 +11,11 @@ const tabs = [
   { href: '/solicitudes', label: 'Solicitudes de viaje' },
 ]
 
-function Shell({ children }) {
+type ShellProps = {
+  children: ReactNode
+}
+
+function Shell({ children }: ShellProps) {
   const pathname = usePathname()
 
   return (

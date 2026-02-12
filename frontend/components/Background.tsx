@@ -2,8 +2,22 @@
 
 import { useEffect, useRef } from 'react'
 
+type PointerState = {
+  x: number
+  y: number
+  active: boolean
+}
+
+type Point = {
+  x: number
+  y: number
+  r: number
+  vx: number
+  vy: number
+}
+
 function Background() {
-  const canvasRef = useRef(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
@@ -12,7 +26,8 @@ function Background() {
 
     const root = document.documentElement
     const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
+    const ctx = canvas?.getContext('2d') ?? null
+
     let rafId = 0
     let drawRafId = 0
     let animId = 0
@@ -20,11 +35,12 @@ function Background() {
     let nextY = 0
     let width = 0
     let height = 0
-    let points = []
-    let pointer = { x: 0, y: 0, active: false }
+    let points: Point[] = []
+    let pointer: PointerState = { x: 0, y: 0, active: false }
 
-    const draw = () => {
+    const draw = (): void => {
       if (!ctx || !width || !height) return
+
       ctx.clearRect(0, 0, width, height)
       ctx.save()
       ctx.translate(nextX * 60, nextY * 60)
@@ -35,10 +51,10 @@ function Background() {
       const focusRadius = 180
       const focusMaxDist = 95
 
-      for (let i = 0; i < points.length; i += 1) {
-        for (let j = i + 1; j < points.length; j += 1) {
-          const a = points[i]
-          const b = points[j]
+      for (let indexA = 0; indexA < points.length; indexA += 1) {
+        for (let indexB = indexA + 1; indexB < points.length; indexB += 1) {
+          const a = points[indexA]
+          const b = points[indexB]
           const dx = a.x - b.x
           const dy = a.y - b.y
           const dist = Math.hypot(dx, dy)
@@ -76,7 +92,7 @@ function Background() {
       ctx.restore()
     }
 
-    const scheduleDraw = () => {
+    const scheduleDraw = (): void => {
       if (drawRafId) return
       drawRafId = window.requestAnimationFrame(() => {
         drawRafId = 0
@@ -84,16 +100,19 @@ function Background() {
       })
     }
 
-    const createField = () => {
+    const createField = (): void => {
       if (!canvas || !ctx) return
+
       const rect = canvas.getBoundingClientRect()
       width = rect.width
       height = rect.height
       if (!width || !height) return
+
       const dpr = window.devicePixelRatio || 1
       canvas.width = width * dpr
       canvas.height = height * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
       const area = width * height
       const count = Math.min(150, Math.max(70, Math.floor(area / 24000)))
       points = Array.from({ length: count }, () => ({
@@ -106,14 +125,14 @@ function Background() {
       draw()
     }
 
-    const update = () => {
+    const update = (): void => {
       root.style.setProperty('--mx', nextX.toFixed(3))
       root.style.setProperty('--my', nextY.toFixed(3))
       rafId = 0
       scheduleDraw()
     }
 
-    const handleMove = (event) => {
+    const handleMove = (event: MouseEvent): void => {
       const { innerWidth, innerHeight } = window
       nextX = event.clientX / innerWidth - 0.5
       nextY = event.clientY / innerHeight - 0.5
@@ -121,22 +140,23 @@ function Background() {
       if (!rafId) rafId = window.requestAnimationFrame(update)
     }
 
-    const handleLeave = () => {
+    const handleLeave = (): void => {
       nextX = 0
       nextY = 0
       pointer = { x: 0, y: 0, active: false }
       if (!rafId) rafId = window.requestAnimationFrame(update)
     }
 
-    const handleResize = () => createField()
+    const handleResize = (): void => createField()
 
-    const animate = () => {
+    const animate = (): void => {
       if (!prefersReducedMotion && points.length) {
         points = points.map((point) => {
           let vx = point.vx
           let vy = point.vy
           let x = point.x + vx
           let y = point.y + vy
+
           if (pointer.active) {
             const dx = x - pointer.x
             const dy = y - pointer.y
@@ -147,6 +167,7 @@ function Background() {
               vy += (dy / dist) * push * 0.2
             }
           }
+
           if (x <= 0 || x >= width) {
             vx *= -1
             x = Math.max(0, Math.min(width, x))
@@ -155,6 +176,7 @@ function Background() {
             vy *= -1
             y = Math.max(0, Math.min(height, y))
           }
+
           return { ...point, x, y, vx: vx * 0.99, vy: vy * 0.99 }
         })
         scheduleDraw()
@@ -164,6 +186,7 @@ function Background() {
 
     createField()
     window.addEventListener('resize', handleResize)
+
     if (!prefersReducedMotion) {
       window.addEventListener('mousemove', handleMove)
       window.addEventListener('mouseleave', handleLeave)

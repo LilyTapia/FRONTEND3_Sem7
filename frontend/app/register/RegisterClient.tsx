@@ -4,35 +4,49 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { registerUser } from '../../services/authService.js'
-import { setPendingEmail } from '../../utils/auth.js'
+import { registerUser } from '../../services/authService'
+import { setPendingEmail } from '../../utils/auth'
 
-const schema = yup.object({
-  firstName: yup
-    .string()
-    .trim()
-    .required('Ingresa tu nombre.')
-    .min(2, 'Debe tener al menos 2 caracteres.'),
-  lastName: yup
-    .string()
-    .trim()
-    .required('Ingresa tu apellido.')
-    .min(2, 'Debe tener al menos 2 caracteres.'),
-  email: yup
-    .string()
-    .trim()
-    .required('Ingresa tu correo electrónico.')
-    .email('Ingresa un correo válido.'),
-  password: yup
-    .string()
-    .trim()
-    .required('Ingresa tu contraseña.')
-    .min(8, 'Debe tener al menos 8 caracteres.')
-    .matches(/[A-Z]/, 'Incluye una mayúscula.')
-    .matches(/[a-z]/, 'Incluye una minúscula.')
-    .matches(/[0-9]/, 'Incluye un número.')
-    .matches(/[^A-Za-z0-9]/, 'Incluye un caracter especial.'),
-})
+type RegisterFormValues = {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+  role: 'agente' | 'cliente'
+}
+
+const schema: yup.ObjectSchema<RegisterFormValues> = yup
+  .object({
+    firstName: yup
+      .string()
+      .trim()
+      .required('Ingresa tu nombre.')
+      .min(2, 'Debe tener al menos 2 caracteres.'),
+    lastName: yup
+      .string()
+      .trim()
+      .required('Ingresa tu apellido.')
+      .min(2, 'Debe tener al menos 2 caracteres.'),
+    email: yup
+      .string()
+      .trim()
+      .required('Ingresa tu correo electrónico.')
+      .email('Ingresa un correo válido.'),
+    password: yup
+      .string()
+      .trim()
+      .required('Ingresa tu contraseña.')
+      .min(8, 'Debe tener al menos 8 caracteres.')
+      .matches(/[A-Z]/, 'Incluye una mayúscula.')
+      .matches(/[a-z]/, 'Incluye una minúscula.')
+      .matches(/[0-9]/, 'Incluye un número.')
+      .matches(/[^A-Za-z0-9]/, 'Incluye un caracter especial.'),
+    role: yup
+      .mixed<'agente' | 'cliente'>()
+      .oneOf(['agente', 'cliente'])
+      .required('Selecciona tu tipo de usuario.'),
+  })
+  .required()
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -42,15 +56,20 @@ export default function RegisterPage() {
     setError,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm({
+  } = useForm<RegisterFormValues>({
     resolver: yupResolver(schema),
     mode: 'onBlur',
+    defaultValues: {
+      role: 'cliente',
+    },
   })
 
   const password = watch('password') || ''
+  const selectedRole = watch('role') || 'cliente'
+  const strengthRules = [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/]
   const strengthScore =
-    [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(password))
-      .length + (password.length >= 12 ? 1 : 0)
+    strengthRules.filter((rule) => rule.test(password)).length +
+    (password.length >= 12 ? 1 : 0)
 
   return (
     <section className="card register-card">
@@ -67,13 +86,18 @@ export default function RegisterPage() {
               values.password.trim(),
               values.firstName.trim(),
               values.lastName.trim(),
+              values.role,
             )
             setPendingEmail(values.email.trim())
             router.push('/login')
-          } catch (err) {
+          } catch (error) {
+            const message =
+              error instanceof Error
+                ? error.message
+                : 'No se pudo registrar el usuario.'
             setError('root.server', {
               type: 'server',
-              message: err?.message || 'No se pudo registrar el usuario.',
+              message,
             })
           }
         })}
@@ -81,20 +105,49 @@ export default function RegisterPage() {
         <div className="two-cols">
           <label className={`input-group ${errors.firstName ? 'has-error' : ''}`}>
             Nombre
-            <input type="text" {...register('firstName')} placeholder="Nombre" autoComplete="given-name" />
+            <input
+              type="text"
+              {...register('firstName')}
+              placeholder="Nombre"
+              autoComplete="given-name"
+            />
             {errors.firstName && <p className="alert error">{errors.firstName.message}</p>}
           </label>
           <label className={`input-group ${errors.lastName ? 'has-error' : ''}`}>
             Apellido
-            <input type="text" {...register('lastName')} placeholder="Apellido" autoComplete="family-name" />
+            <input
+              type="text"
+              {...register('lastName')}
+              placeholder="Apellido"
+              autoComplete="family-name"
+            />
             {errors.lastName && <p className="alert error">{errors.lastName.message}</p>}
           </label>
         </div>
         <label className={`input-group ${errors.email ? 'has-error' : ''}`}>
           Correo electrónico
-          <input type="email" {...register('email')} placeholder="correo@empresa.com" autoComplete="email" />
+          <input
+            type="email"
+            {...register('email')}
+            placeholder="correo@empresa.com"
+            autoComplete="email"
+          />
           {errors.email && <p className="alert error">{errors.email.message}</p>}
         </label>
+        <div className={`input-group ${errors.role ? 'has-error' : ''}`}>
+          <span>Tipo de usuario</span>
+          <div className="role-switch" role="radiogroup" aria-label="Tipo de usuario">
+            <label className={`role-option ${selectedRole === 'cliente' ? 'active' : ''}`}>
+              <input type="radio" value="cliente" {...register('role')} />
+              <span>Cliente</span>
+            </label>
+            <label className={`role-option ${selectedRole === 'agente' ? 'active' : ''}`}>
+              <input type="radio" value="agente" {...register('role')} />
+              <span>Agente</span>
+            </label>
+          </div>
+          {errors.role && <p className="alert error">{errors.role.message}</p>}
+        </div>
         <label className={`input-group ${errors.password ? 'has-error' : ''}`}>
           Contraseña
           <input
@@ -109,7 +162,12 @@ export default function RegisterPage() {
         <div className="password-meter">
           <div className="meter-header">
             <span>Fortaleza</span>
-            <span className={`strength ${['debil', 'media', 'fuerte'][Math.min(strengthScore, 3) - 1] || 'debil'}`}>
+            <span
+              className={`strength ${
+                ['debil', 'media', 'fuerte'][Math.min(strengthScore, 3) - 1] ||
+                'debil'
+              }`}
+            >
               {strengthScore <= 2 ? 'Débil' : strengthScore === 3 ? 'Media' : 'Fuerte'}
             </span>
           </div>
@@ -132,9 +190,7 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {errors.root?.server && (
-          <p className="alert error">{errors.root.server.message}</p>
-        )}
+        {errors.root?.server && <p className="alert error">{errors.root.server.message}</p>}
 
         <button className="primary" type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Creando...' : 'Crear cuenta'}

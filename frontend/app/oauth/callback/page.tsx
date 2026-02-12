@@ -1,19 +1,22 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   setToken,
   setUserEmail,
   setUserName,
+  setUserRole,
   setAuthProvider,
   setAvatar,
-} from '../../../utils/auth.js'
+} from '../../../utils/auth'
 
-export default function OAuthCallbackPage() {
+type OAuthStatus = 'processing' | 'done' | 'error'
+
+function OAuthCallbackContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [status, setStatus] = useState('processing')
+  const [status, setStatus] = useState<OAuthStatus>('processing')
   const [message, setMessage] = useState('Procesando autenticación...')
 
   useEffect(() => {
@@ -21,6 +24,7 @@ export default function OAuthCallbackPage() {
     const email = searchParams.get('email')
     const name = searchParams.get('name')
     const provider = searchParams.get('provider')
+    const role = searchParams.get('role')
     const avatar = searchParams.get('avatar')
     const error = searchParams.get('error')
 
@@ -34,6 +38,7 @@ export default function OAuthCallbackPage() {
       setToken(token)
       if (email) setUserEmail(email)
       if (name) setUserName(name)
+      setUserRole(role || 'cliente')
       if (avatar) setAvatar(avatar)
       setAuthProvider(provider || 'github')
       setStatus('done')
@@ -47,7 +52,11 @@ export default function OAuthCallbackPage() {
 
   return (
     <section className="card narrow oauth-processing">
-      <div className={`oauth-icon ${status === 'error' ? 'error' : status === 'done' ? 'done' : ''}`}>
+      <div
+        className={`oauth-icon ${
+          status === 'error' ? 'error' : status === 'done' ? 'done' : ''
+        }`}
+      >
         {status === 'processing' && '...'}
         {status === 'done' && '✔'}
         {status === 'error' && '!'}
@@ -55,5 +64,20 @@ export default function OAuthCallbackPage() {
       <h2>Autenticación externa</h2>
       <p className="subtitle">{message}</p>
     </section>
+  )
+}
+
+export default function OAuthCallbackPage() {
+  return (
+    <Suspense
+      fallback={
+        <section className="card narrow oauth-processing">
+          <h2>Autenticación externa</h2>
+          <p className="subtitle">Procesando autenticación...</p>
+        </section>
+      }
+    >
+      <OAuthCallbackContent />
+    </Suspense>
   )
 }

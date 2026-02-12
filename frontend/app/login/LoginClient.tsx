@@ -1,35 +1,43 @@
 "use client"
 
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { loginUser, API_BASE_URL } from '../../services/authService.js'
+import { loginUser, API_BASE_URL } from '../../services/authService'
 import {
   clearPendingEmail,
   getPendingEmail,
   setToken,
   setUserEmail,
   setUserName,
+  setUserRole,
   setAuthProvider,
   clearAvatar,
-} from '../../utils/auth.js'
+} from '../../utils/auth'
 
-const schema = yup.object({
-  email: yup
-    .string()
-    .trim()
-    .required('Ingresa tu correo electrónico.')
-    .email('Ingresa un correo válido.'),
-  password: yup
-    .string()
-    .trim()
-    .required('Ingresa tu contraseña.')
-    .min(6, 'La contraseña debe tener al menos 6 caracteres.'),
-})
+type LoginFormValues = {
+  email: string
+  password: string
+}
 
-export default function LoginPage() {
+const schema: yup.ObjectSchema<LoginFormValues> = yup
+  .object({
+    email: yup
+      .string()
+      .trim()
+      .required('Ingresa tu correo electrónico.')
+      .email('Ingresa un correo válido.'),
+    password: yup
+      .string()
+      .trim()
+      .required('Ingresa tu contraseña.')
+      .min(6, 'La contraseña debe tener al menos 6 caracteres.'),
+  })
+  .required()
+
+function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -38,7 +46,7 @@ export default function LoginPage() {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({
+  } = useForm<LoginFormValues>({
     resolver: yupResolver(schema),
     mode: 'onChange',
     reValidateMode: 'onChange',
@@ -56,7 +64,7 @@ export default function LoginPage() {
     if (pendingEmail) clearPendingEmail()
   }, [pendingEmail])
 
-  const handleGitHubLogin = () => {
+  const handleGitHubLogin = (): void => {
     window.location.href = `${API_BASE_URL}/oauth/github/start`
   }
 
@@ -85,13 +93,18 @@ export default function LoginPage() {
                 .join(' ') ||
               ''
             if (fullName) setUserName(fullName)
+            setUserRole(data?.user?.role || 'cliente')
             setAuthProvider('local')
             clearAvatar()
             router.replace('/protected')
-          } catch (err) {
+          } catch (error) {
+            const message =
+              error instanceof Error
+                ? error.message
+                : 'No se pudo iniciar sesión.'
             setError('root.server', {
               type: 'server',
-              message: err?.message || 'No se pudo iniciar sesión.',
+              message,
             })
           }
         })}
@@ -118,13 +131,9 @@ export default function LoginPage() {
             required
             aria-invalid={Boolean(errors.password)}
           />
-          {errors.password && (
-            <p className="alert error">{errors.password.message}</p>
-          )}
+          {errors.password && <p className="alert error">{errors.password.message}</p>}
         </label>
-        {errors.root?.server && (
-          <p className="alert error">{errors.root.server.message}</p>
-        )}
+        {errors.root?.server && <p className="alert error">{errors.root.server.message}</p>}
         <button className="primary" type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Iniciando...' : 'Iniciar sesión'}
         </button>
@@ -151,10 +160,23 @@ export default function LoginPage() {
         <p>
           ¿No tienes cuenta? <a href="/register">Crear cuenta</a>
         </p>
-        <p className="hint">
-          El token de autenticación se guarda en tu navegador.
-        </p>
+        <p className="hint">El token de autenticación se guarda en tu navegador.</p>
       </div>
     </section>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <section className="card narrow login-card">
+          <h2>Inicio de sesión</h2>
+          <p className="subtitle">Cargando formulario...</p>
+        </section>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   )
 }
