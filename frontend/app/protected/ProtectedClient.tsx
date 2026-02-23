@@ -19,6 +19,7 @@ import {
   getAvatar,
 } from '../../utils/auth'
 import { logoutUser } from '../../services/authService'
+import { useTranslation } from '../../i18n/useAppTranslation'
 
 type ProtectedClientProps = {
   initialEmail: string
@@ -35,6 +36,7 @@ export default function ProtectedClient({
   initialProvider,
   initialAvatar,
 }: ProtectedClientProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [email, setEmail] = useState(initialEmail)
@@ -45,7 +47,7 @@ export default function ProtectedClient({
   const token = getToken()
   const shortToken = token
     ? `${token.slice(0, 6)}...${token.slice(-4)}`
-    : 'Sesión activa'
+    : t('protected.activeSession')
 
   useEffect(() => {
     setEmail(getUserEmail() ?? initialEmail)
@@ -60,7 +62,7 @@ export default function ProtectedClient({
     try {
       await logoutUser()
     } catch (error) {
-      console.error('Error al cerrar sesión en el servidor', error)
+      console.error(t('protected.logoutServerError'), error)
     }
     clearToken()
     clearUserEmail()
@@ -78,34 +80,40 @@ export default function ProtectedClient({
     <section className="card dashboard">
       <div className="dashboard-header">
         <div>
-          <p className="eyebrow">Panel de control</p>
-          <h2>Dashboard</h2>
+          <p className="eyebrow">{t('protected.eyebrow')}</p>
+          <h2>{t('protected.title')}</h2>
           <p className="subtitle">
-            {name || email ? `Bienvenido, ${name || email}. ` : 'Bienvenido. '}
-            Renderizado con Next.js y token activo en el navegador.
+            {name || email
+              ? t('protected.welcomeWithName', { name: name || email })
+              : t('protected.welcomeNoName')}{' '}
+            {t('protected.subtitleTail')}
           </p>
         </div>
         <button className="secondary danger" type="button" onClick={handleLogout}>
-          Cerrar sesión
+          {t('protected.logout')}
         </button>
       </div>
       <div className="dashboard-grid">
         <article className="stat-card blue">
-          <p className="stat-title">Correo electrónico</p>
-          <p className="stat-value">{email || 'No disponible'}</p>
+          <p className="stat-title">{t('protected.email')}</p>
+          <p className="stat-value">{email || t('protected.notAvailable')}</p>
         </article>
         <article className="stat-card green">
-          <p className="stat-title">Sesión token</p>
+          <p className="stat-title">{t('protected.token')}</p>
           <p className="stat-value">{shortToken}</p>
         </article>
         <article className="stat-card purple">
-          <p className="stat-title">Perfil</p>
-          <p className="stat-value">{role === 'agente' ? 'Agente' : 'Cliente'}</p>
+          <p className="stat-title">{t('protected.profile')}</p>
+          <p className="stat-value">
+            {role === 'agente' ? t('common.role.agent') : t('common.role.client')}
+          </p>
         </article>
         <article className="stat-card dark">
-          <p className="stat-title">Proveedor</p>
+          <p className="stat-title">{t('protected.provider')}</p>
           <p className="stat-value">
-            {provider === 'github' ? 'GitHub' : 'Autenticación local'}
+            {provider === 'github'
+              ? t('protected.providerGithub')
+              : t('protected.providerLocal')}
           </p>
           {avatar && (
             <Image
@@ -120,10 +128,8 @@ export default function ProtectedClient({
         </article>
       </div>
       <div className="card-banner">
-        <p className="banner-title">Sesión segura activa</p>
-        <p className="banner-text">
-          Renderizado desde Next.js con autenticación local y externa.
-        </p>
+        <p className="banner-title">{t('protected.bannerTitle')}</p>
+        <p className="banner-text">{t('protected.bannerText')}</p>
       </div>
     </section>
   )

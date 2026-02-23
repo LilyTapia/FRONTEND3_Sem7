@@ -2,6 +2,7 @@ import type { FormEventHandler } from 'react'
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 import type { TravelFormValues } from './types'
 import { statusOptions, suggestedClientNames, tripTypes } from './types'
+import { useTranslation } from '../../i18n/useAppTranslation'
 
 type TravelRequestFormProps = {
   register: UseFormRegister<TravelFormValues>
@@ -20,13 +21,13 @@ export default function TravelRequestForm({
   successMessage,
   serverMessage,
 }: TravelRequestFormProps) {
+  const { t } = useTranslation()
+
   return (
     <div className="card register-card">
-      <p className="eyebrow">Solicitudes de viaje</p>
-      <h2>Registrar nueva solicitud</h2>
-      <p className="subtitle">
-        Este formulario es exclusivo para agentes. El ID de solicitud se genera automáticamente.
-      </p>
+      <p className="eyebrow">{t('travel.form.eyebrow')}</p>
+      <h2>{t('travel.form.title')}</h2>
+      <p className="subtitle">{t('travel.form.subtitle')}</p>
 
       {successMessage && <div className="info-pill success">{successMessage}</div>}
       {serverMessage && <div className="alert error">{serverMessage}</div>}
@@ -34,12 +35,12 @@ export default function TravelRequestForm({
       <form className="form travel-form" onSubmit={onSubmit}>
         <div className="two-cols">
           <label className={`input-group ${errors.clientName ? 'has-error' : ''}`}>
-            Nombre del cliente
+            {t('travel.form.clientName')}
             <input
               type="search"
               list="client-name-options"
               {...register('clientName')}
-              placeholder="Ej: Esteban Castro Paredes"
+              placeholder={t('travel.form.clientNamePlaceholder')}
               autoComplete="name"
             />
             <datalist id="client-name-options">
@@ -53,11 +54,11 @@ export default function TravelRequestForm({
           </label>
 
           <label className={`input-group ${errors.clientEmail ? 'has-error' : ''}`}>
-            Correo del cliente
+            {t('travel.form.clientEmail')}
             <input
               type="email"
               {...register('clientEmail')}
-              placeholder="cliente@empresa.com"
+              placeholder={t('travel.form.clientEmailPlaceholder')}
               autoComplete="email"
             />
             {errors.clientEmail && (
@@ -68,22 +69,22 @@ export default function TravelRequestForm({
 
         <div className="two-cols">
           <label className={`input-group ${errors.clientId ? 'has-error' : ''}`}>
-            RUT cliente
+            {t('travel.form.clientId')}
             <input
               type="text"
               {...register('clientId')}
-              placeholder="Ej: 12.345.678-5"
+              placeholder={t('travel.form.clientIdPlaceholder')}
               autoComplete="off"
             />
             {errors.clientId && <p className="alert error">{errors.clientId.message}</p>}
           </label>
 
           <label className={`input-group ${errors.tripType ? 'has-error' : ''}`}>
-            Tipo de viaje
+            {t('travel.form.tripType')}
             <select {...register('tripType')}>
               {tripTypes.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -92,14 +93,22 @@ export default function TravelRequestForm({
 
         <div className="two-cols">
           <label className={`input-group ${errors.origin ? 'has-error' : ''}`}>
-            Origen
-            <input type="text" {...register('origin')} placeholder="Ciudad, País" />
+            {t('travel.form.origin')}
+            <input
+              type="text"
+              {...register('origin')}
+              placeholder={t('travel.form.cityCountryPlaceholder')}
+            />
             {errors.origin && <p className="alert error">{errors.origin.message}</p>}
           </label>
 
           <label className={`input-group ${errors.destination ? 'has-error' : ''}`}>
-            Destino
-            <input type="text" {...register('destination')} placeholder="Ciudad, País" />
+            {t('travel.form.destination')}
+            <input
+              type="text"
+              {...register('destination')}
+              placeholder={t('travel.form.cityCountryPlaceholder')}
+            />
             {errors.destination && (
               <p className="alert error">{errors.destination.message}</p>
             )}
@@ -108,7 +117,7 @@ export default function TravelRequestForm({
 
         <div className="two-cols">
           <label className={`input-group ${errors.departureAt ? 'has-error' : ''}`}>
-            Fecha y hora de salida
+            {t('travel.form.departureAt')}
             <input type="datetime-local" {...register('departureAt')} />
             {errors.departureAt && (
               <p className="alert error">{errors.departureAt.message}</p>
@@ -116,24 +125,24 @@ export default function TravelRequestForm({
           </label>
 
           <label className={`input-group ${errors.returnAt ? 'has-error' : ''}`}>
-            Fecha y hora de regreso
+            {t('travel.form.returnAt')}
             <input type="datetime-local" {...register('returnAt')} />
             {errors.returnAt && <p className="alert error">{errors.returnAt.message}</p>}
           </label>
         </div>
 
         <label className="input-group">
-          Notas (opcional)
+          {t('travel.form.notes')}
           <textarea
             rows={3}
             {...register('notes')}
-            placeholder="Comentarios adicionales o requerimientos especiales"
+            placeholder={t('travel.form.notesPlaceholder')}
           />
           {errors.notes && <p className="alert error">{errors.notes.message}</p>}
         </label>
 
         <div className="status-group">
-          <p>Estado de la solicitud</p>
+          <p>{t('travel.form.status')}</p>
           <div className="chip-row">
             {statusOptions.map((option) => (
               <label key={option.value} className="chip">
@@ -143,14 +152,14 @@ export default function TravelRequestForm({
                   {...register('status')}
                   defaultChecked={option.value === 'pendiente'}
                 />
-                {option.label}
+                {t(option.labelKey)}
               </label>
             ))}
           </div>
         </div>
 
         <button type="submit" className="primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando...' : 'Registrar solicitud'}
+          {isSubmitting ? t('travel.form.submitting') : t('travel.form.submit')}
         </button>
       </form>
     </div>

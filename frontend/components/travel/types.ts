@@ -5,19 +5,19 @@ export type FilterStatus = 'todos' | TravelStatus
 
 export type Option<T extends string> = {
   value: T
-  label: string
+  labelKey: string
 }
 
 export const statusOptions: Option<TravelStatus>[] = [
-  { value: 'pendiente', label: 'Pendiente' },
-  { value: 'en_proceso', label: 'En proceso' },
-  { value: 'finalizada', label: 'Finalizada' },
+  { value: 'pendiente', labelKey: 'travel.status.pending' },
+  { value: 'en_proceso', labelKey: 'travel.status.inProgress' },
+  { value: 'finalizada', labelKey: 'travel.status.completed' },
 ]
 
 export const tripTypes: Option<TripType>[] = [
-  { value: 'negocios', label: 'Negocios' },
-  { value: 'turismo', label: 'Turismo' },
-  { value: 'otros', label: 'Otros' },
+  { value: 'negocios', labelKey: 'travel.tripType.business' },
+  { value: 'turismo', labelKey: 'travel.tripType.tourism' },
+  { value: 'otros', labelKey: 'travel.tripType.other' },
 ]
 
 export const suggestedClientNames = [

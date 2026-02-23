@@ -1,9 +1,11 @@
-import { API_BASE_URL, type ApiError } from './authService'
+import { API_BASE_URL, type ApiError, type FieldError } from './authService'
 import { getToken } from '../utils/auth'
+import { getLanguageHeaders } from './language'
 
 interface ErrorPayload {
   message?: string
   error?: string
+  errors?: FieldError[]
 }
 
 export type TravelStatus = 'pendiente' | 'en_proceso' | 'finalizada'
@@ -50,6 +52,9 @@ const handleResponse = async <T>(response: Response): Promise<T> => {
     const message = data?.message || data?.error || 'Solicitud fallida.'
     const error = new Error(message) as ApiError
     error.status = response.status
+    if (Array.isArray(data?.errors)) {
+      error.fieldErrors = data.errors
+    }
     throw error
   }
   return data as T
@@ -57,8 +62,10 @@ const handleResponse = async <T>(response: Response): Promise<T> => {
 
 const getAuthHeaders = (): HeadersInit => {
   const token = getToken()
-  if (!token) return {}
-  return { Authorization: `Bearer ${token}` }
+  return {
+    ...getLanguageHeaders(),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
 }
 
 export const getTravelRequests = async (

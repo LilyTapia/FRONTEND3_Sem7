@@ -33,9 +33,146 @@ const GITHUB_CALLBACK_URL =
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const rutPattern = /^(?:\d{1,2}(?:\.\d{3}){2}|\d{7,8})-[0-9Kk]$/
+const isoDateWithTimezonePattern =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(Z|[+\-]\d{2}:\d{2})$/
+const SUPPORTED_LANGUAGES = ['es', 'en']
 // Estados efímeros para evitar ataques CSRF en el flujo OAuth.
 const oauthStates = new Map()
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000
+
+const MESSAGE_CATALOG = {
+  es: {
+    invalidData: 'Datos inválidos.',
+    tokenRequired: 'Token de autenticación requerido.',
+    tokenInvalid: 'Token inválido o expirado.',
+    onlyAgentAllowed: 'Solo los agentes pueden realizar esta acción.',
+    tooManyLoginAttempts:
+      'Demasiados intentos de inicio de sesión. Inténtalo nuevamente en unos minutos.',
+    githubEnvMissing:
+      'Faltan variables de entorno de GitHub (GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_CALLBACK_URL).',
+    travelInvalidData: 'Datos de solicitud no válidos.',
+    travelNotFound: 'Solicitud no encontrada.',
+    travelDeleted: 'Solicitud eliminada correctamente.',
+    travelClientIdRequired: 'RUT del cliente es requerido.',
+    travelClientIdFormat:
+      'Formato de RUT no válido. Usa 12.345.678-5 o 12345678-5.',
+    travelClientIdInvalid: 'RUT no válido. Verifica el dígito verificador.',
+    travelClientNameRequired: 'Nombre del cliente es requerido.',
+    travelClientEmailRequired: 'Correo del cliente es requerido.',
+    travelClientEmailInvalid: 'Correo del cliente no es válido.',
+    travelOriginRequired: 'Origen es requerido.',
+    travelDestinationRequired: 'Destino es requerido.',
+    travelTripTypeInvalid: 'Tipo de viaje debe ser uno de: {{tripTypes}}.',
+    travelDepartureInvalid:
+      'Fecha y hora de salida no es válida. Debe incluir zona horaria (UTC).',
+    travelReturnInvalid:
+      'Fecha y hora de regreso no es válida. Debe incluir zona horaria (UTC).',
+    travelReturnAfterDeparture:
+      'La fecha de regreso debe ser posterior a la de salida.',
+    travelStatusInvalid: 'Estado debe ser: {{statuses}}.',
+    registerInvalidData: 'Datos de registro no válidos.',
+    registerFirstNameRequired: 'Nombre es requerido.',
+    registerLastNameRequired: 'Apellido es requerido.',
+    registerEmailRequired: 'Correo electrónico es requerido.',
+    registerPasswordRequired: 'Contraseña es requerida.',
+    registerEmailInvalid: 'Ingresa un correo válido.',
+    registerPasswordMin: 'La contraseña debe tener al menos 8 caracteres.',
+    registerPasswordComplex:
+      'La contraseña debe incluir mayúsculas, minúsculas, números y caracteres especiales.',
+    registerFirstNameMin: 'Nombre debe tener al menos 2 caracteres.',
+    registerLastNameMin: 'Apellido debe tener al menos 2 caracteres.',
+    registerUserExists: 'El usuario ya existe.',
+    registerSuccess: 'Usuario registrado correctamente. Inicia sesión.',
+    loginEmailRequired: 'Email es requerido.',
+    loginPasswordRequired: 'Contraseña es requerida.',
+    loginInvalidCredentials: 'Credenciales inválidas.',
+    loginExternalAuth:
+      'Esta cuenta usa autenticación externa. Inicia con GitHub.',
+    loginSuccess: 'Inicio de sesión exitoso.',
+    logoutSuccess: 'Sesión cerrada.',
+  },
+  en: {
+    invalidData: 'Invalid data.',
+    tokenRequired: 'Authentication token is required.',
+    tokenInvalid: 'Invalid or expired token.',
+    onlyAgentAllowed: 'Only agents can perform this action.',
+    tooManyLoginAttempts:
+      'Too many sign-in attempts. Please try again in a few minutes.',
+    githubEnvMissing:
+      'Missing GitHub environment variables (GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_CALLBACK_URL).',
+    travelInvalidData: 'Invalid travel request data.',
+    travelNotFound: 'Travel request not found.',
+    travelDeleted: 'Travel request deleted successfully.',
+    travelClientIdRequired: 'Client RUT is required.',
+    travelClientIdFormat:
+      'Invalid RUT format. Use 12.345.678-5 or 12345678-5.',
+    travelClientIdInvalid: 'Invalid RUT. Check the verifier digit.',
+    travelClientNameRequired: 'Client name is required.',
+    travelClientEmailRequired: 'Client email is required.',
+    travelClientEmailInvalid: 'Client email is invalid.',
+    travelOriginRequired: 'Origin is required.',
+    travelDestinationRequired: 'Destination is required.',
+    travelTripTypeInvalid: 'Trip type must be one of: {{tripTypes}}.',
+    travelDepartureInvalid:
+      'Departure date/time is invalid. It must include timezone (UTC).',
+    travelReturnInvalid:
+      'Return date/time is invalid. It must include timezone (UTC).',
+    travelReturnAfterDeparture:
+      'Return date must be later than departure date.',
+    travelStatusInvalid: 'Status must be one of: {{statuses}}.',
+    registerInvalidData: 'Invalid registration data.',
+    registerFirstNameRequired: 'First name is required.',
+    registerLastNameRequired: 'Last name is required.',
+    registerEmailRequired: 'Email is required.',
+    registerPasswordRequired: 'Password is required.',
+    registerEmailInvalid: 'Enter a valid email.',
+    registerPasswordMin: 'Password must be at least 8 characters.',
+    registerPasswordComplex:
+      'Password must include uppercase, lowercase, numbers, and special characters.',
+    registerFirstNameMin: 'First name must be at least 2 characters.',
+    registerLastNameMin: 'Last name must be at least 2 characters.',
+    registerUserExists: 'User already exists.',
+    registerSuccess: 'User registered successfully. Please sign in.',
+    loginEmailRequired: 'Email is required.',
+    loginPasswordRequired: 'Password is required.',
+    loginInvalidCredentials: 'Invalid credentials.',
+    loginExternalAuth:
+      'This account uses external authentication. Sign in with GitHub.',
+    loginSuccess: 'Sign-in successful.',
+    logoutSuccess: 'Signed out.',
+  },
+}
+
+const normalizeLanguage = (languageHeaderValue) => {
+  const raw = Array.isArray(languageHeaderValue)
+    ? languageHeaderValue[0]
+    : languageHeaderValue
+  const tokens = String(raw || '')
+    .toLowerCase()
+    .split(',')
+    .map((token) => token.trim())
+    .filter(Boolean)
+
+  for (const token of tokens) {
+    if (token.startsWith('en')) return 'en'
+    if (token.startsWith('es')) return 'es'
+  }
+  return 'es'
+}
+
+const getRequestLanguage = (req) =>
+  normalizeLanguage(req.headers['x-language'] || req.headers['accept-language'])
+
+const t = (language, key, params = {}) => {
+  const lang = SUPPORTED_LANGUAGES.includes(language) ? language : 'es'
+  const fallback = MESSAGE_CATALOG.es[key] || key
+  let template = MESSAGE_CATALOG[lang]?.[key] || fallback
+
+  for (const [paramKey, paramValue] of Object.entries(params)) {
+    template = template.replaceAll(`{{${paramKey}}}`, String(paramValue))
+  }
+  return template
+}
 
 const normalizeRut = (value) =>
   String(value || '')
@@ -153,13 +290,22 @@ const createToken = (user) =>
 // Espera artificial para simular carga de listados (requisito Skeleton).
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const isIsoDate = (value) => {
-  if (!value || typeof value !== 'string') return false
-  const date = new Date(value)
-  return !Number.isNaN(date.getTime())
+const createFieldError = (field, message) => ({ field, message })
+
+const buildValidationMessage = (errors, fallback = 'Datos inválidos.') => {
+  if (!Array.isArray(errors) || errors.length === 0) return fallback
+  return errors.map((item) => item.message).join(' ')
 }
 
-const validateTravelPayload = (payload) => {
+const parseIsoDateWithTimezone = (value) => {
+  if (!value || typeof value !== 'string') return null
+  if (!isoDateWithTimezonePattern.test(value)) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date
+}
+
+const validateTravelPayload = (payload, language = 'es') => {
   const errors = []
   const data = {
     clientId: (payload?.clientId || '').trim(),
@@ -175,39 +321,104 @@ const validateTravelPayload = (payload) => {
   }
 
   if (!data.clientId) {
-    errors.push('RUT del cliente es requerido.')
+    errors.push(
+      createFieldError('clientId', t(language, 'travelClientIdRequired')),
+    )
   } else if (!rutPattern.test(data.clientId)) {
-    errors.push('Formato de RUT no válido. Usa 12.345.678-5 o 12345678-5.')
+    errors.push(
+      createFieldError(
+        'clientId',
+        t(language, 'travelClientIdFormat'),
+      ),
+    )
   } else if (!isValidRut(data.clientId)) {
-    errors.push('RUT no válido. Verifica el dígito verificador.')
+    errors.push(
+      createFieldError(
+        'clientId',
+        t(language, 'travelClientIdInvalid'),
+      ),
+    )
   } else {
     data.clientId = formatRut(data.clientId)
   }
-  if (!data.clientName) errors.push('Nombre del cliente es requerido.')
+  if (!data.clientName) {
+    errors.push(
+      createFieldError('clientName', t(language, 'travelClientNameRequired')),
+    )
+  }
   if (!data.clientEmail) {
-    errors.push('Correo del cliente es requerido.')
+    errors.push(
+      createFieldError(
+        'clientEmail',
+        t(language, 'travelClientEmailRequired'),
+      ),
+    )
   } else if (!emailPattern.test(data.clientEmail)) {
-    errors.push('Correo del cliente no es válido.')
+    errors.push(
+      createFieldError('clientEmail', t(language, 'travelClientEmailInvalid')),
+    )
   }
-  if (!data.origin) errors.push('Origen es requerido.')
-  if (!data.destination) errors.push('Destino es requerido.')
+  if (!data.origin) {
+    errors.push(createFieldError('origin', t(language, 'travelOriginRequired')))
+  }
+  if (!data.destination) {
+    errors.push(
+      createFieldError('destination', t(language, 'travelDestinationRequired')),
+    )
+  }
   if (!TRIP_TYPES.includes(data.tripType)) {
-    errors.push(`Tipo de viaje debe ser uno de: ${TRIP_TYPES.join(', ')}.`)
+    errors.push(
+      createFieldError(
+        'tripType',
+        t(language, 'travelTripTypeInvalid', {
+          tripTypes: TRIP_TYPES.join(', '),
+        }),
+      ),
+    )
   }
-  if (!isIsoDate(data.departureAt)) {
-    errors.push('Fecha y hora de salida no es válida.')
+  const departureDate = parseIsoDateWithTimezone(data.departureAt)
+  const returnDate = parseIsoDateWithTimezone(data.returnAt)
+
+  if (!departureDate) {
+    errors.push(
+      createFieldError(
+        'departureAt',
+        t(language, 'travelDepartureInvalid'),
+      ),
+    )
+  } else {
+    data.departureAt = departureDate.toISOString()
   }
-  if (!isIsoDate(data.returnAt)) {
-    errors.push('Fecha y hora de regreso no es válida.')
+
+  if (!returnDate) {
+    errors.push(
+      createFieldError(
+        'returnAt',
+        t(language, 'travelReturnInvalid'),
+      ),
+    )
+  } else {
+    data.returnAt = returnDate.toISOString()
   }
-  if (isIsoDate(data.departureAt) && isIsoDate(data.returnAt)) {
-    if (new Date(data.returnAt) < new Date(data.departureAt)) {
-      errors.push('La fecha de regreso debe ser posterior a la de salida.')
+
+  if (departureDate && returnDate) {
+    if (returnDate.getTime() <= departureDate.getTime()) {
+      errors.push(
+        createFieldError(
+          'returnAt',
+          t(language, 'travelReturnAfterDeparture'),
+        ),
+      )
     }
   }
   if (!TRAVEL_STATUSES.includes(data.status)) {
     errors.push(
-      `Estado debe ser: ${TRAVEL_STATUSES.join(', ')}.`,
+      createFieldError(
+        'status',
+        t(language, 'travelStatusInvalid', {
+          statuses: TRAVEL_STATUSES.join(', '),
+        }),
+      ),
     )
   }
 
@@ -215,12 +426,13 @@ const validateTravelPayload = (payload) => {
 }
 
 const authenticateRequest = (req, res, next) => {
+  const language = getRequestLanguage(req)
   // Todas las rutas protegidas esperan el formato: Authorization Bearer <token>.
   const authHeader = req.headers.authorization || ''
   const [scheme, token] = authHeader.split(' ')
 
   if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ message: 'Token de autenticación requerido.' })
+    return res.status(401).json({ message: t(language, 'tokenRequired') })
   }
 
   try {
@@ -234,15 +446,16 @@ const authenticateRequest = (req, res, next) => {
     }
     return next()
   } catch {
-    return res.status(401).json({ message: 'Token inválido o expirado.' })
+    return res.status(401).json({ message: t(language, 'tokenInvalid') })
   }
 }
 
 const requireAgent = (req, res, next) => {
+  const language = getRequestLanguage(req)
   // Algunas operaciones de negocio (crear/eliminar) son exclusivas de agentes.
   if (req.auth?.role !== 'agente') {
     return res.status(403).json({
-      message: 'Solo los agentes pueden realizar esta acción.',
+      message: t(language, 'onlyAgentAllowed'),
     })
   }
   return next()
@@ -256,10 +469,9 @@ const loginLimiter = rateLimit({
   max: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: {
-    message:
-      'Demasiados intentos de inicio de sesión. Inténtalo nuevamente en unos minutos.',
-  },
+  message: (req) => ({
+    message: t(getRequestLanguage(req), 'tooManyLoginAttempts'),
+  }),
 })
 
 // Genera un nuevo state y limpia los expirados antes de reutilizar el mapa.
@@ -305,10 +517,10 @@ app.get('/api/health', (req, res) => {
 })
 
 app.get('/api/oauth/github/start', (req, res) => {
+  const language = getRequestLanguage(req)
   if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET || !GITHUB_CALLBACK_URL) {
     return res.status(500).json({
-      message:
-        'Faltan variables de entorno de GitHub (GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_CALLBACK_URL).',
+      message: t(language, 'githubEnvMissing'),
     })
   }
 
@@ -516,9 +728,13 @@ app.get('/api/travel-requests', authenticateRequest, async (req, res) => {
 })
 
 app.post('/api/travel-requests', authenticateRequest, requireAgent, async (req, res) => {
-  const { errors, data } = validateTravelPayload(req.body || {})
+  const language = getRequestLanguage(req)
+  const { errors, data } = validateTravelPayload(req.body || {}, language)
   if (errors.length) {
-    return res.status(400).json({ message: errors.join(' ') })
+    return res.status(400).json({
+      message: buildValidationMessage(errors, t(language, 'travelInvalidData')),
+      errors,
+    })
   }
 
   const requests = await readTravelRequests()
@@ -535,19 +751,31 @@ app.post('/api/travel-requests', authenticateRequest, requireAgent, async (req, 
 })
 
 app.patch('/api/travel-requests/:id/status', authenticateRequest, requireAgent, async (req, res) => {
+  const language = getRequestLanguage(req)
   const id = req.params.id
   const status = (req.body?.status || '').trim().toLowerCase()
 
   if (!TRAVEL_STATUSES.includes(status)) {
+    const errors = [
+      createFieldError(
+        'status',
+        t(language, 'travelStatusInvalid', {
+          statuses: TRAVEL_STATUSES.join(', '),
+        }),
+      ),
+    ]
     return res
       .status(400)
-      .json({ message: `Estado debe ser: ${TRAVEL_STATUSES.join(', ')}.` })
+      .json({
+        message: buildValidationMessage(errors),
+        errors,
+      })
   }
 
   const requests = await readTravelRequests()
   const index = requests.findIndex((item) => item.id === id)
   if (index === -1) {
-    return res.status(404).json({ message: 'Solicitud no encontrada.' })
+    return res.status(404).json({ message: t(language, 'travelNotFound') })
   }
 
   requests[index] = {
@@ -561,43 +789,61 @@ app.patch('/api/travel-requests/:id/status', authenticateRequest, requireAgent, 
 })
 
 app.delete('/api/travel-requests/:id', authenticateRequest, requireAgent, async (req, res) => {
+  const language = getRequestLanguage(req)
   const id = req.params.id
   const requests = await readTravelRequests()
   const index = requests.findIndex((item) => item.id === id)
 
   if (index === -1) {
-    return res.status(404).json({ message: 'Solicitud no encontrada.' })
+    return res.status(404).json({ message: t(language, 'travelNotFound') })
   }
 
   const [removed] = requests.splice(index, 1)
   await saveTravelRequests(requests)
   return res.json({
-    message: 'Solicitud eliminada correctamente.',
+    message: t(language, 'travelDeleted'),
     item: removed,
   })
 })
 
 app.post('/api/register', async (req, res) => {
+  const language = getRequestLanguage(req)
   const email = (req.body?.email || '').trim()
   const password = (req.body?.password || '').trim()
   const firstName = (req.body?.firstName || '').trim()
   const lastName = (req.body?.lastName || '').trim()
   const role = normalizeUserRole(req.body?.role)
+  const errors = []
 
-  if (!email || !password || !firstName || !lastName) {
-    return res
-      .status(400)
-      .json({ message: 'Nombre, apellido, email y contraseña son requeridos.' })
+  if (!firstName) {
+    errors.push(
+      createFieldError('firstName', t(language, 'registerFirstNameRequired')),
+    )
+  }
+  if (!lastName) {
+    errors.push(
+      createFieldError('lastName', t(language, 'registerLastNameRequired')),
+    )
+  }
+  if (!email) {
+    errors.push(
+      createFieldError('email', t(language, 'registerEmailRequired')),
+    )
+  }
+  if (!password) {
+    errors.push(
+      createFieldError('password', t(language, 'registerPasswordRequired')),
+    )
   }
 
-  if (!emailPattern.test(email)) {
-    return res.status(400).json({ message: 'Ingresa un correo válido.' })
+  if (email && !emailPattern.test(email)) {
+    errors.push(createFieldError('email', t(language, 'registerEmailInvalid')))
   }
 
-  if (password.length < 8) {
-    return res
-      .status(400)
-      .json({ message: 'La contraseña debe tener al menos 8 caracteres.' })
+  if (password && password.length < 8) {
+    errors.push(
+      createFieldError('password', t(language, 'registerPasswordMin')),
+    )
   }
 
   const passwordHasUpper = /[A-Z]/.test(password)
@@ -606,21 +852,36 @@ app.post('/api/register', async (req, res) => {
   const passwordHasSpecial = /[^A-Za-z0-9]/.test(password)
 
   if (
-    !passwordHasUpper ||
-    !passwordHasLower ||
-    !passwordHasNumber ||
-    !passwordHasSpecial
+    password &&
+    (!passwordHasUpper ||
+      !passwordHasLower ||
+      !passwordHasNumber ||
+      !passwordHasSpecial)
   ) {
-    return res.status(400).json({
-      message:
-        'La contraseña debe incluir mayúsculas, minúsculas, números y caracteres especiales.',
-    })
+    errors.push(
+      createFieldError(
+        'password',
+        t(language, 'registerPasswordComplex'),
+      ),
+    )
   }
 
-  if (firstName.trim().length < 2 || lastName.trim().length < 2) {
-    return res
-      .status(400)
-      .json({ message: 'Nombre y apellido deben tener al menos 2 caracteres.' })
+  if (firstName && firstName.length < 2) {
+    errors.push(
+      createFieldError('firstName', t(language, 'registerFirstNameMin')),
+    )
+  }
+  if (lastName && lastName.length < 2) {
+    errors.push(
+      createFieldError('lastName', t(language, 'registerLastNameMin')),
+    )
+  }
+
+  if (errors.length) {
+    return res.status(400).json({
+      message: buildValidationMessage(errors, t(language, 'registerInvalidData')),
+      errors,
+    })
   }
 
   const users = await readUsers()
@@ -629,7 +890,13 @@ app.post('/api/register', async (req, res) => {
   )
 
   if (exists) {
-    return res.status(409).json({ message: 'El usuario ya existe.' })
+    const duplicatedEmailErrors = [
+      createFieldError('email', t(language, 'registerUserExists')),
+    ]
+    return res.status(409).json({
+      message: buildValidationMessage(duplicatedEmailErrors),
+      errors: duplicatedEmailErrors,
+    })
   }
 
   const passwordHash = await bcrypt.hash(password, 10)
@@ -649,7 +916,7 @@ app.post('/api/register', async (req, res) => {
   return res
     .status(201)
     .json({
-      message: 'Usuario registrado correctamente. Inicia sesión.',
+      message: t(language, 'registerSuccess'),
       user: {
         email: newUser.email,
         firstName: newUser.firstName,
@@ -660,11 +927,25 @@ app.post('/api/register', async (req, res) => {
 })
 
 app.post('/api/login', loginLimiter, async (req, res) => {
+  const language = getRequestLanguage(req)
   const email = (req.body?.email || '').trim()
   const password = (req.body?.password || '').trim()
+  const errors = []
 
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email y contraseña son requeridos.' })
+  if (!email) {
+    errors.push(createFieldError('email', t(language, 'loginEmailRequired')))
+  } else if (!emailPattern.test(email)) {
+    errors.push(createFieldError('email', t(language, 'registerEmailInvalid')))
+  }
+  if (!password) {
+    errors.push(createFieldError('password', t(language, 'loginPasswordRequired')))
+  }
+
+  if (errors.length) {
+    return res.status(400).json({
+      message: buildValidationMessage(errors),
+      errors,
+    })
   }
 
   const users = await readUsers()
@@ -673,25 +954,25 @@ app.post('/api/login', loginLimiter, async (req, res) => {
   )
 
   if (!user) {
-    return res.status(401).json({ message: 'Credenciales inválidas.' })
+    return res.status(401).json({ message: t(language, 'loginInvalidCredentials') })
   }
 
   if (!user.passwordHash) {
     return res.status(401).json({
-      message: 'Esta cuenta usa autenticación externa. Inicia con GitHub.',
+      message: t(language, 'loginExternalAuth'),
     })
   }
 
   const isValid = await bcrypt.compare(password, user.passwordHash)
 
   if (!isValid) {
-    return res.status(401).json({ message: 'Credenciales inválidas.' })
+    return res.status(401).json({ message: t(language, 'loginInvalidCredentials') })
   }
 
   const token = createToken(user)
 
   return res.json({
-    message: 'Inicio de sesión exitoso.',
+    message: t(language, 'loginSuccess'),
     token,
     user: {
       email: user.email,
@@ -704,7 +985,8 @@ app.post('/api/login', loginLimiter, async (req, res) => {
 })
 
 app.post('/api/logout', (req, res) => {
-  return res.json({ message: 'Sesión cerrada.' })
+  const language = getRequestLanguage(req)
+  return res.json({ message: t(language, 'logoutSuccess') })
 })
 
 app.listen(PORT, () => {

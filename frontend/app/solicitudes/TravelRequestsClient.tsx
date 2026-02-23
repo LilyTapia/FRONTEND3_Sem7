@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
+import type { ApiError } from '../../services/authService'
 import {
   createTravelRequest,
   deleteTravelRequest,
@@ -24,16 +25,23 @@ import {
   type UserRole,
 } from '../../components/travel/types'
 import TravelListSkeleton from '../../components/travel/TravelListSkeleton'
+import { useTranslation } from '../../i18n/useAppTranslation'
+
+function TravelFormModuleLoading() {
+  const { t } = useTranslation()
+
+  return (
+    <div className="card register-card">
+      <p className="muted">{t('travel.moduleLoading')}</p>
+    </div>
+  )
+}
 
 // Se carga diferido para no incluir el formulario en el bundle inicial de la vista.
 const TravelRequestForm = dynamic(
   () => import('../../components/travel/TravelRequestForm'),
   {
-    loading: () => (
-      <div className="card register-card">
-        <p className="muted">Cargando módulo de formulario...</p>
-      </div>
-    ),
+    loading: () => <TravelFormModuleLoading />,
   },
 )
 
@@ -49,78 +57,25 @@ const TravelRequestsList = dynamic(
   },
 )
 
-const schema: yup.ObjectSchema<TravelFormValues> = yup
-  .object({
-    clientName: yup
-      .string()
-      .trim()
-      .required('Ingresa el nombre del cliente.')
-      .min(3, 'El nombre debe tener al menos 3 caracteres.'),
-    clientEmail: yup
-      .string()
-      .trim()
-      .required('Ingresa el correo del cliente.')
-      .email('Correo no válido.'),
-    clientId: yup
-      .string()
-      .trim()
-      .required('Ingresa el RUT del cliente.')
-      .matches(RUT_PATTERN, 'Formato de RUT no válido. Usa 12.345.678-5 o 12345678-5.')
-      .test(
-        'valid-rut-dv',
-        'RUT no válido. Verifica el dígito verificador.',
-        (value) => !!value && isValidChileanRut(value),
-      ),
-    origin: yup
-      .string()
-      .trim()
-      .required('Ingresa el origen.')
-      .min(2, 'Debe tener al menos 2 caracteres.'),
-    destination: yup
-      .string()
-      .trim()
-      .required('Ingresa el destino.')
-      .min(2, 'Debe tener al menos 2 caracteres.'),
-    tripType: yup
-      .mixed<TripType>()
-      .oneOf(tripTypes.map((trip) => trip.value))
-      .required('Selecciona el tipo de viaje.'),
-    departureAt: yup
-      .string()
-      .required('Selecciona la fecha y hora de salida.')
-      .test(
-        'is-valid-date',
-        'Fecha de salida no válida.',
-        (value) => !!value && !Number.isNaN(new Date(value).getTime()),
-      ),
-    returnAt: yup
-      .string()
-      .required('Selecciona la fecha y hora de regreso.')
-      .test(
-        'is-valid-date',
-        'Fecha de regreso no válida.',
-        (value) => !!value && !Number.isNaN(new Date(value).getTime()),
-      )
-      .test(
-        'after-departure',
-        'La fecha de regreso debe ser posterior a la de salida.',
-        (value, ctx) => {
-          if (!value || !ctx.parent.departureAt) return false
-          const departure = new Date(ctx.parent.departureAt)
-          const back = new Date(value)
-          return back.getTime() > departure.getTime()
-        },
-      ),
-    status: yup
-      .mixed<TravelStatus>()
-      .oneOf(statusOptions.map((status) => status.value))
-      .default('pendiente')
-      .required(),
-    notes: yup.string().trim().max(240, 'Máximo 240 caracteres.').default('').defined(),
-  })
-  .required()
+const toUtcIso = (value: string): string => new Date(value).toISOString()
 
-const toIso = (value: string): string => new Date(value).toISOString()
+const toLocalDateTimeInput = (date: Date): string => {
+  const offsetMs = date.getTimezoneOffset() * 60 * 1000
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16)
+}
+
+const travelFormFieldMap: Record<string, keyof TravelFormValues> = {
+  clientName: 'clientName',
+  clientEmail: 'clientEmail',
+  clientId: 'clientId',
+  origin: 'origin',
+  destination: 'destination',
+  tripType: 'tripType',
+  departureAt: 'departureAt',
+  returnAt: 'returnAt',
+  status: 'status',
+  notes: 'notes',
+}
 
 type TravelRequestsClientProps = {
   initialRole: UserRole
@@ -131,6 +86,7 @@ type TravelViewMode = 'form' | 'list'
 export default function TravelRequestsClient({
   initialRole,
 }: TravelRequestsClientProps) {
+  const { t, i18n } = useTranslation()
   const router = useRouter()
   const [role, setRole] = useState<UserRole>(initialRole)
   const [viewMode, setViewMode] = useState<TravelViewMode>(
@@ -145,22 +101,104 @@ export default function TravelRequestsClient({
   const [formServerError, setFormServerError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
 
+  const schema: yup.ObjectSchema<TravelFormValues> = useMemo(
+    () =>
+      yup
+        .object({
+          clientName: yup
+            .string()
+            .trim()
+            .required(t('travel.validation.clientNameRequired'))
+            .min(3, t('travel.validation.clientNameMin')),
+          clientEmail: yup
+            .string()
+            .trim()
+            .required(t('travel.validation.clientEmailRequired'))
+            .email(t('travel.validation.clientEmailInvalid')),
+          clientId: yup
+            .string()
+            .trim()
+            .required(t('travel.validation.clientIdRequired'))
+            .matches(RUT_PATTERN, t('travel.validation.clientIdFormat'))
+            .test(
+              'valid-rut-dv',
+              t('travel.validation.clientIdInvalid'),
+              (value) => !!value && isValidChileanRut(value),
+            ),
+          origin: yup
+            .string()
+            .trim()
+            .required(t('travel.validation.originRequired'))
+            .min(2, t('travel.validation.minTwoChars')),
+          destination: yup
+            .string()
+            .trim()
+            .required(t('travel.validation.destinationRequired'))
+            .min(2, t('travel.validation.minTwoChars')),
+          tripType: yup
+            .mixed<TripType>()
+            .oneOf(tripTypes.map((trip) => trip.value))
+            .required(t('travel.validation.tripTypeRequired')),
+          departureAt: yup
+            .string()
+            .required(t('travel.validation.departureRequired'))
+            .test(
+              'is-valid-date',
+              t('travel.validation.departureInvalid'),
+              (value) => !!value && !Number.isNaN(new Date(value).getTime()),
+            ),
+          returnAt: yup
+            .string()
+            .required(t('travel.validation.returnRequired'))
+            .test(
+              'is-valid-date',
+              t('travel.validation.returnInvalid'),
+              (value) => !!value && !Number.isNaN(new Date(value).getTime()),
+            )
+            .test(
+              'after-departure',
+              t('travel.validation.returnAfterDeparture'),
+              (value, ctx) => {
+                if (!value || !ctx.parent.departureAt) return false
+                const departure = new Date(ctx.parent.departureAt)
+                const back = new Date(value)
+                return back.getTime() > departure.getTime()
+              },
+            ),
+          status: yup
+            .mixed<TravelStatus>()
+            .oneOf(statusOptions.map((status) => status.value))
+            .default('pendiente')
+            .required(),
+          notes: yup
+            .string()
+            .trim()
+            .max(240, t('travel.validation.notesMax'))
+            .default('')
+            .defined(),
+        })
+        .required(),
+    [i18n.language, t],
+  )
+
   const defaultDeparture = useMemo(() => {
     const now = new Date()
     now.setHours(now.getHours() + 2)
-    return now.toISOString().slice(0, 16)
+    return toLocalDateTimeInput(now)
   }, [])
 
   const defaultReturn = useMemo(() => {
     const later = new Date()
     later.setHours(later.getHours() + 26)
-    return later.toISOString().slice(0, 16)
+    return toLocalDateTimeInput(later)
   }, [])
 
   const {
     register,
     handleSubmit,
     reset,
+    setError,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<TravelFormValues>({
     resolver: yupResolver(schema),
@@ -168,8 +206,8 @@ export default function TravelRequestsClient({
       clientName: '',
       clientEmail: '',
       clientId: '',
-      origin: 'Santiago, Chile',
-      destination: 'Madrid, España',
+      origin: t('travel.form.defaultOrigin'),
+      destination: t('travel.form.defaultDestination'),
       tripType: 'negocios',
       departureAt: defaultDeparture,
       returnAt: defaultReturn,
@@ -190,12 +228,12 @@ export default function TravelRequestsClient({
       const message =
         error instanceof Error
           ? error.message
-          : 'No se pudieron cargar las solicitudes.'
+          : t('travel.loadErrorDefault')
       setServerError(message)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     // Refuerzo cliente: si no hay token local, redirigimos a login.
@@ -225,20 +263,21 @@ export default function TravelRequestsClient({
   const onSubmit = handleSubmit(async (values) => {
     // Regla de negocio: solo agentes registran nuevas solicitudes.
     if (role !== 'agente') {
-      setFormServerError('Solo los agentes pueden registrar solicitudes.')
+      setFormServerError(t('travel.agentOnlyError'))
       return
     }
 
     setFormServerError('')
     setSuccessMessage('')
+    clearErrors()
     try {
       await createTravelRequest({
         ...values,
         clientId: formatRut(values.clientId),
-        departureAt: toIso(values.departureAt),
-        returnAt: toIso(values.returnAt),
+        departureAt: toUtcIso(values.departureAt),
+        returnAt: toUtcIso(values.returnAt),
       })
-      setSuccessMessage('Solicitud registrada correctamente.')
+      setSuccessMessage(t('travel.successCreated'))
       reset({
         clientName: '',
         clientEmail: '',
@@ -255,7 +294,36 @@ export default function TravelRequestsClient({
         void loadRequests(filterStatus)
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'No se pudo guardar.'
+      const apiError = error as ApiError
+      const fieldErrors = Array.isArray(apiError.fieldErrors)
+        ? apiError.fieldErrors
+        : []
+
+      if (fieldErrors.length) {
+        const serverMessages: string[] = []
+        let mappedAny = false
+
+        for (const fieldError of fieldErrors) {
+          const fieldKey = travelFormFieldMap[fieldError.field]
+          if (fieldKey) {
+            setError(fieldKey, { type: 'server', message: fieldError.message })
+            mappedAny = true
+          } else {
+            serverMessages.push(fieldError.message)
+          }
+        }
+
+        if (serverMessages.length) {
+          setFormServerError(serverMessages.join(' '))
+        } else if (!mappedAny) {
+          setFormServerError(
+            apiError.message || t('travel.saveErrorDefault'),
+          )
+        }
+        return
+      }
+
+      const message = error instanceof Error ? error.message : t('travel.saveErrorDefault')
       setFormServerError(message)
     }
   })
@@ -284,7 +352,7 @@ export default function TravelRequestsClient({
     if (role !== 'agente' || selectedIds.length === 0) return
 
     const confirmed = window.confirm(
-      `Se eliminarán ${selectedIds.length} solicitudes seleccionadas. ¿Deseas continuar?`,
+      t('travel.deleteConfirm', { count: selectedIds.length }),
     )
 
     if (!confirmed) return
@@ -295,13 +363,13 @@ export default function TravelRequestsClient({
 
     try {
       await Promise.all(selectedIds.map((id) => deleteTravelRequest(id)))
-      setSuccessMessage('Solicitudes eliminadas correctamente.')
+      setSuccessMessage(t('travel.successDeleted'))
       await loadRequests(filterStatus)
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : 'No se pudieron eliminar las solicitudes.'
+          : t('travel.deleteErrorDefault')
       setServerError(message)
     } finally {
       setIsDeleting(false)
@@ -315,7 +383,7 @@ export default function TravelRequestsClient({
   return (
     <section className="travel-layout">
       {role === 'agente' && (
-        <div className="view-switch" role="tablist" aria-label="Módulos de solicitudes">
+        <div className="view-switch" role="tablist" aria-label={t('travel.view.tabsAria')}>
           <button
             type="button"
             role="tab"
@@ -323,7 +391,7 @@ export default function TravelRequestsClient({
             className={`view-switch-btn ${viewMode === 'form' ? 'active' : ''}`}
             onClick={() => setViewMode('form')}
           >
-            Registrar solicitud
+            {t('travel.view.register')}
           </button>
           <button
             type="button"
@@ -332,7 +400,7 @@ export default function TravelRequestsClient({
             className={`view-switch-btn ${viewMode === 'list' ? 'active' : ''}`}
             onClick={() => setViewMode('list')}
           >
-            Ver listado
+            {t('travel.view.list')}
           </button>
         </div>
       )}
@@ -350,12 +418,9 @@ export default function TravelRequestsClient({
         ) : null
       ) : (
         <div className="card register-card">
-          <p className="eyebrow">Solicitudes de viaje</p>
-          <h2>Vista de cliente</h2>
-          <p className="subtitle">
-            Solo puedes visualizar las solicitudes asociadas a tu cuenta. La creación
-            y eliminación están reservadas para agentes.
-          </p>
+          <p className="eyebrow">{t('travel.clientView.eyebrow')}</p>
+          <h2>{t('travel.clientView.title')}</h2>
+          <p className="subtitle">{t('travel.clientView.subtitle')}</p>
         </div>
       )}
 

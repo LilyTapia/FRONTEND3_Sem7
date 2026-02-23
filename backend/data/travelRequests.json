@@ -71,5 +71,20 @@
     "id": "0006",
     "createdAt": "2026-02-12T21:26:42.610Z",
     "createdBy": "lauri@gmail.com"
+  },
+  {
+    "clientId": "26.906.955-4",
+    "clientName": "Colomba Herrera",
+    "clientEmail": "colomba@gmail.com",
+    "origin": "Santiago, Chile",
+    "destination": "Madrid, Spain",
+    "tripType": "turismo",
+    "departureAt": "2026-02-23T22:29:00.000Z",
+    "returnAt": "2026-02-24T22:29:00.000Z",
+    "status": "en_proceso",
+    "notes": "Vacaciones de invierno",
+    "id": "0007",
+    "createdAt": "2026-02-23T20:30:08.074Z",
+    "createdBy": "liliana.tapia.urra@gmail.com"
   }
 ]

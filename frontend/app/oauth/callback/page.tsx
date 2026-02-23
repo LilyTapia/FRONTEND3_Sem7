@@ -10,14 +10,20 @@ import {
   setAuthProvider,
   setAvatar,
 } from '../../../utils/auth'
+import { useTranslation } from '../../../i18n/useAppTranslation'
 
 type OAuthStatus = 'processing' | 'done' | 'error'
 
 function OAuthCallbackContent() {
+  const { t } = useTranslation()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [status, setStatus] = useState<OAuthStatus>('processing')
-  const [message, setMessage] = useState('Procesando autenticación...')
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    setMessage(t('oauth.processing'))
+  }, [t])
 
   useEffect(() => {
     const token = searchParams.get('token')
@@ -42,13 +48,13 @@ function OAuthCallbackContent() {
       if (avatar) setAvatar(avatar)
       setAuthProvider(provider || 'github')
       setStatus('done')
-      setMessage('Autenticación completada. Redirigiendo...')
+      setMessage(t('oauth.doneRedirect'))
       setTimeout(() => router.replace('/protected'), 900)
     } else {
       setStatus('error')
-      setMessage('No se recibió token de autenticación.')
+      setMessage(t('oauth.noToken'))
     }
-  }, [router, searchParams])
+  }, [router, searchParams, t])
 
   return (
     <section className="card narrow oauth-processing">
@@ -61,19 +67,21 @@ function OAuthCallbackContent() {
         {status === 'done' && '✔'}
         {status === 'error' && '!'}
       </div>
-      <h2>Autenticación externa</h2>
+      <h2>{t('oauth.title')}</h2>
       <p className="subtitle">{message}</p>
     </section>
   )
 }
 
 export default function OAuthCallbackPage() {
+  const { t } = useTranslation()
+
   return (
     <Suspense
       fallback={
         <section className="card narrow oauth-processing">
-          <h2>Autenticación externa</h2>
-          <p className="subtitle">Procesando autenticación...</p>
+          <h2>{t('oauth.title')}</h2>
+          <p className="subtitle">{t('oauth.processing')}</p>
         </section>
       }
     >

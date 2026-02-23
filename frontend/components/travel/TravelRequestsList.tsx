@@ -1,6 +1,8 @@
 import type { TravelRequest, TravelStatus } from '../../services/travelService'
 import TravelListSkeleton from './TravelListSkeleton'
 import { statusOptions, tripTypes, type FilterStatus } from './types'
+import { useTranslation } from '../../i18n/useAppTranslation'
+import { formatLocalizedDateTime } from '../../i18n/format'
 
 type TravelRequestsListProps = {
   role: 'agente' | 'cliente'
@@ -35,18 +37,19 @@ export default function TravelRequestsList({
   onToggleSelectAll,
   onDeleteSelected,
 }: TravelRequestsListProps) {
+  const { t, i18n } = useTranslation()
   const allSelected = requests.length > 0 && selectedIds.length === requests.length
 
   return (
     <div className="card travel-list">
       <div className="dashboard-header">
         <div>
-          <p className="eyebrow">Solicitudes registradas</p>
-          <h2>Listado y estado</h2>
+          <p className="eyebrow">{t('travel.list.eyebrow')}</p>
+          <h2>{t('travel.list.title')}</h2>
           <p className="subtitle">
             {role === 'agente'
-              ? 'Filtra, selecciona y elimina solicitudes cuando sea necesario.'
-              : 'Visualizas únicamente las solicitudes asociadas a tu correo.'}
+              ? t('travel.list.subtitleAgent')
+              : t('travel.list.subtitleClient')}
           </p>
         </div>
         <div className="list-toolbar">
@@ -55,10 +58,10 @@ export default function TravelRequestsList({
             value={filterStatus}
             onChange={(event) => onFilterChange(event.target.value as FilterStatus)}
           >
-            <option value="todos">Todos</option>
+            <option value="todos">{t('travel.list.all')}</option>
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.labelKey)}
               </option>
             ))}
           </select>
@@ -70,8 +73,8 @@ export default function TravelRequestsList({
               disabled={selectedIds.length === 0 || isDeleting}
             >
               {isDeleting
-                ? 'Eliminando...'
-                : `Eliminar seleccionadas (${selectedIds.length})`}
+                ? t('travel.list.deleting')
+                : t('travel.list.deleteSelected', { count: selectedIds.length })}
             </button>
           )}
         </div>
@@ -81,27 +84,31 @@ export default function TravelRequestsList({
       {loading ? (
         <TravelListSkeleton rows={5} />
       ) : requests.length === 0 ? (
-        <p className="muted">Aún no hay solicitudes registradas.</p>
+        <p className="muted">{t('travel.list.empty')}</p>
       ) : (
-        <div className="requests-table" role="table" aria-label="Solicitudes de viaje">
+        <div
+          className="requests-table"
+          role="table"
+          aria-label={t('travel.list.tableAria')}
+        >
           <div className="table-head" role="row">
             <span role="columnheader" className="select-col">
               {role === 'agente' ? (
                 <input
                   type="checkbox"
-                  aria-label="Seleccionar todas"
+                  aria-label={t('travel.list.selectAll')}
                   checked={allSelected}
                   onChange={onToggleSelectAll}
                 />
               ) : (
-                'Interno'
+                t('travel.list.internal')
               )}
             </span>
-            <span role="columnheader">Cliente</span>
-            <span role="columnheader">Ruta</span>
-            <span role="columnheader">Fechas</span>
-            <span role="columnheader">Tipo</span>
-            <span role="columnheader">Estado</span>
+            <span role="columnheader">{t('travel.list.client')}</span>
+            <span role="columnheader">{t('travel.list.route')}</span>
+            <span role="columnheader">{t('travel.list.dates')}</span>
+            <span role="columnheader">{t('travel.list.type')}</span>
+            <span role="columnheader">{t('travel.list.status')}</span>
           </div>
           {requests.map((item) => (
             <div className="table-row" role="row" key={item.id}>
@@ -109,7 +116,7 @@ export default function TravelRequestsList({
                 {role === 'agente' && (
                   <input
                     type="checkbox"
-                    aria-label={`Seleccionar solicitud ${item.id}`}
+                    aria-label={t('travel.list.selectOne', { id: item.id })}
                     checked={selectedIds.includes(item.id)}
                     onChange={() => onToggleSelect(item.id)}
                   />
@@ -117,36 +124,40 @@ export default function TravelRequestsList({
                 {role === 'agente' ? (
                   <strong>{item.id}</strong>
                 ) : (
-                  <small>Solo agente</small>
+                  <small>{t('travel.list.agentOnly')}</small>
                 )}
               </span>
               <span role="cell">
                 <strong>{item.clientName}</strong>
                 <small>{item.clientEmail}</small>
-                <small>RUT: {item.clientId}</small>
+                <small>{t('travel.list.rut')}: {item.clientId}</small>
               </span>
               <span role="cell">
-                <small>Origen</small>
+                <small>{t('travel.list.origin')}</small>
                 <strong>{item.origin}</strong>
-                <small>Destino</small>
+                <small>{t('travel.list.destination')}</small>
                 <strong>{item.destination}</strong>
               </span>
               <span role="cell">
-                <small>Salida</small>
-                <strong>{new Date(item.departureAt).toLocaleString()}</strong>
-                <small>Regreso</small>
-                <strong>{new Date(item.returnAt).toLocaleString()}</strong>
-                <small>Registro</small>
-                <strong>{new Date(item.createdAt).toLocaleString()}</strong>
+                <small>{t('travel.list.departure')}</small>
+                <strong>{formatLocalizedDateTime(item.departureAt, i18n.language)}</strong>
+                <small>{t('travel.list.return')}</small>
+                <strong>{formatLocalizedDateTime(item.returnAt, i18n.language)}</strong>
+                <small>{t('travel.list.registered')}</small>
+                <strong>{formatLocalizedDateTime(item.createdAt, i18n.language)}</strong>
               </span>
               <span role="cell" className="pill">
-                {tripTypes.find((trip) => trip.value === item.tripType)?.label ||
-                  item.tripType}
+                {t(
+                  tripTypes.find((trip) => trip.value === item.tripType)?.labelKey ||
+                    item.tripType,
+                )}
               </span>
               <span role="cell" className="state-cell">
                 <span className={statusBadge(item.status)}>
-                  {statusOptions.find((status) => status.value === item.status)?.label ||
-                    item.status}
+                  {t(
+                    statusOptions.find((status) => status.value === item.status)
+                      ?.labelKey || item.status,
+                  )}
                 </span>
               </span>
             </div>

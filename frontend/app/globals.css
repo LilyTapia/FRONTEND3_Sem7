@@ -218,6 +218,57 @@ a:hover {
   margin-top: 12px;
 }
 
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.header-top .eyebrow {
+  margin: 0;
+}
+
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(130, 148, 190, 0.25);
+  background: rgba(10, 16, 32, 0.55);
+}
+
+.language-switch span {
+  font-size: 0.8rem;
+  color: rgba(190, 204, 232, 0.85);
+  margin: 0 4px;
+}
+
+.lang-btn {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  color: rgba(215, 226, 255, 0.92);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lang-btn:hover {
+  border-color: rgba(122, 162, 255, 0.45);
+  background: rgba(90, 140, 255, 0.09);
+}
+
+.lang-btn.active {
+  color: #0b1220;
+  border-color: rgba(122, 162, 255, 0.8);
+  background: linear-gradient(100deg, #7aa2ff, #4f6bff);
+}
+
 .nav-tabs {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1084,6 +1135,10 @@ code {
 @media (max-width: 600px) {
   .app {
     padding: 36px 16px 56px;
+  }
+
+  .header-top {
+    justify-content: center;
   }
 
   .card {
